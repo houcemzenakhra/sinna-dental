@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Landing } from "./landing";
+
 export default function Home() {
-  return <main className="p-10"><Link href="/login" className="btn-primary">Connexion</Link></main>;
+  return <Landing />;
 }
