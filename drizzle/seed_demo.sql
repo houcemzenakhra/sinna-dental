@@ -21,7 +21,7 @@ DECLARE
   surfs text[] := ARRAY['O','M','D','V','L','MO','OD','MOD'];
   methods text[] := ARRAY['cash','cash','cash','cash','card','ccp','baridimob','cheque'];
   p uuid; pl uuid; a record; t timestamptz; i int; j int; n int; s int; d int; rno int := 0;
-  fileno int := 1000; done_total int; ty text; dur int; amt int; sex text; dent uuid; day0 timestamptz; st text;
+  fileno int := 1000; done_total int; ty text; dur int; amt int; sex text; dent uuid; day0 timestamp; st text;
 BEGIN
   PERFORM setseed(0.42);
 
