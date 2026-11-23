@@ -92,10 +92,10 @@ BEGIN
 
     -- Completed treatments over the last 6 months
     done_total := 0;
-    n := floor(random() * 6)::int;
+    n := floor(random() * 8)::int;
     FOR j IN 1..n LOOP
       SELECT * INTO a FROM acts WHERE clinic_id = c ORDER BY random() LIMIT 1;
-      t := now() - (random() * 180 || ' days')::interval;
+      t := now() - (power(random(), 1.3) * 360 || ' days')::interval;
       dent := CASE WHEN random() < 0.6 THEN u_owner ELSE u_dent END;
       INSERT INTO treatments (clinic_id, patient_id, dentist_id, act_id, label, tooth, price, status, done_at, created_at)
       VALUES (c, p, dent, a.id, a.name, CASE WHEN a.category IN ('Diagnostic','Prévention','Orthodontie') THEN NULL ELSE (sinna_pick(ARRAY[1,2,3,4]) * 10 + 1 + floor(random() * 8)::int) END,
@@ -118,7 +118,7 @@ BEGIN
     IF random() < 0.4 THEN
       INSERT INTO plans (clinic_id, patient_id, title, status, created_by, created_at)
       VALUES (c, p, sinna_pick(ARRAY['Réhabilitation prothétique','Soins conservateurs','Plan implantaire','Orthodontie adulte','Assainissement parodontal']),
-              sinna_pick(ARRAY['proposed','accepted','accepted']), u_owner, now() - (random() * 60 || ' days')::interval)
+              sinna_pick(ARRAY['proposed','accepted','accepted','accepted','refused','completed']), u_owner, now() - (random() * 60 || ' days')::interval)
       RETURNING id INTO pl;
       n := 2 + floor(random() * 3)::int;
       FOR j IN 1..n LOOP
@@ -192,8 +192,8 @@ BEGIN
     (c,'Sachets de stérilisation','Stérilisation','boîte de 200',3,5,1700,'Steri DZ'),
     (c,'Pâte prophylactique','Prévention','pot 340 g',8,2,1400,'MedDent DZ');
 
-  -- Expenses (last 4 months)
-  FOR d IN 0..3 LOOP
+  -- Expenses (last 12 months)
+  FOR d IN 0..11 LOOP
     INSERT INTO expenses (clinic_id, label, category, amount, spent_on, created_by) VALUES
       (c, 'Loyer du cabinet', 'Loyer', 90000, (date_trunc('month', now()) - d * interval '1 month')::date, u_acc),
       (c, 'Salaire assistante', 'Salaires', 45000, (date_trunc('month', now()) - d * interval '1 month' + interval '27 days')::date, u_acc),
