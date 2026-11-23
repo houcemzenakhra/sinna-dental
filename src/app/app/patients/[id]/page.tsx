@@ -1,0 +1,59 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { ChevronLeft } from "lucide-react";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { requirePage } from "@/lib/auth/session";
+import { can, ROLE_PERMISSIONS } from "@/lib/auth/rbac";
+import { db, schema as s } from "@/lib/db";
+import { clinicActs, getPatient, patientBalances } from "@/lib/queries";
+import { audit } from "@/lib/audit";
+import { PatientView } from "./patient-view";
+
+export default async function PatientPage({ params }: { params: Promise<{ id: string }> }) {
+  const u = await requirePage("patients.read");
+  const { id } = await params;
+  const p = await getPatient(u.clinicId, id);
+  if (!p) notFound();
+
+  const clinical = can(u.role, "clinical.read");
+  const finance = can(u.role, "finance.read");
+  const agenda = can(u.role, "agenda.read");
+  const scope = (t: { clinicId: AnyPgColumn; patientId: AnyPgColumn }) =>
+    and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
+
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal] = await Promise.all([
+    clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
+    clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
+    clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
+    finance ? db.select().from(s.payments).where(scope(s.payments)).orderBy(desc(s.payments.createdAt)) : [],
+    clinical ? db.select().from(s.prescriptions).where(scope(s.prescriptions)).orderBy(desc(s.prescriptions.createdAt)) : [],
+    agenda ? db.select().from(s.appointments).where(and(scope(s.appointments), gte(s.appointments.startsAt, new Date(Date.now() - 90 * 86400000)))).orderBy(asc(s.appointments.startsAt)) : [],
+    clinical ? clinicActs(u.clinicId) : [],
+    finance ? patientBalances(u.clinicId, [p.id]) : null,
+  ]);
+
+  // Reading a medical record is itself an auditable event.
+  await audit({ clinicId: u.clinicId, userId: u.id, action: "patient.view", entity: "patient", entityId: p.id });
+
+  const medical = can(u.role, "medical.read");
+  const safePatient = medical ? p : { ...p, allergies: null, conditions: null, medications: null, bloodGroup: null };
+
+  return (
+    <div className="space-y-6">
+      <Link href="/app/patients" className="btn-ghost -ml-3 h-8 text-ink-500"><ChevronLeft className="h-4 w-4" /> Patients</Link>
+      <PatientView
+        patient={safePatient}
+        perms={[...ROLE_PERMISSIONS[u.role]]}
+        teeth={teeth}
+        treatments={treatments}
+        plans={plans}
+        payments={payments}
+        prescriptions={rx}
+        appointments={appts}
+        acts={acts}
+        balance={bal?.get(p.id) ?? null}
+      />
+    </div>
+  );
+}
