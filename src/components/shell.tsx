@@ -71,10 +71,10 @@ export function Shell({ user, perms, roleLabel, logoutAction, children }: {
     <div className="glass mt-4 p-3">
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: user.color }}>{initials(user.name)}</span>
-        <div className="min-w-0">
+        <Link href="/app/account" className="min-w-0 hover:opacity-80">
           <p className="truncate text-sm font-bold text-ink-900">{user.name}</p>
-          <p className="truncate text-xs text-ink-500">{roleLabel}</p>
-        </div>
+          <p className="truncate text-xs text-ink-500">{roleLabel} · Mon compte</p>
+        </Link>
       </div>
       <form action={logoutAction}>
         <button className="btn-ghost mt-2 h-9 w-full justify-start text-ink-500 hover:text-coral-600"><LogOut className="h-4 w-4" /> Déconnexion</button>
