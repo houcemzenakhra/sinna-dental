@@ -1,11 +1,13 @@
-// Expands bundle.br (brotli-compressed JSON {path: content}) before the build.
+// Expands bundle/part* (a brotli-compressed JSON {path: content}, split in parts) before the build.
 // Used only for direct uploads to Vercel; a no-op when building from the git tree.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { dirname } from "node:path";
 
-if (existsSync("bundle.br")) {
-  const files = JSON.parse(brotliDecompressSync(readFileSync("bundle.br")).toString("utf8"));
+const parts = existsSync("bundle") ? readdirSync("bundle").filter((f) => f.startsWith("part")).sort() : [];
+if (parts.length) {
+  const buf = Buffer.concat(parts.map((f) => readFileSync(`bundle/${f}`)));
+  const files = JSON.parse(brotliDecompressSync(buf).toString("utf8"));
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
