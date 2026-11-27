@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertTriangle, Phone, MapPin, Droplet, Pencil, Archive, ArchiveRestore, Plus, Check, X, Printer, FileText,
-  Wallet, Stethoscope, CalendarDays, User, ClipboardList, Pill,
+  Wallet, Stethoscope, CalendarDays, User, ClipboardList, Pill, ScanLine,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/rbac";
 import type { schema } from "@/lib/db/schema-types";
 import { PAY_METHOD_LABEL, STATUS_LABEL, STATUS_STYLE, age, cn, formatDA, fmtDate, fmtDateTime, initials } from "@/lib/utils";
 import { Modal, useServerAction, AnimatedNumber } from "@/components/ui";
 import { Odontogram } from "@/components/odontogram";
+import { Imaging, type AttachmentMeta } from "@/components/imaging";
 import { PatientForm } from "../patient-form";
 import { addTreatment, createPlan, createPrescription, setArchived, setPlanStatus, setTreatmentStatus } from "../actions";
 import { addPayment } from "../../finance/actions";
@@ -27,6 +28,7 @@ type Props = {
   appointments: schema["appointments"][];
   acts: schema["acts"][];
   balance: { billed: number; paid: number; due: number } | null;
+  files: AttachmentMeta[];
 };
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -48,6 +50,7 @@ export function PatientView(props: Props) {
   const tabs = [
     { k: "overview", l: "Aperçu", i: User, show: true },
     { k: "chart", l: "Schéma dentaire", i: Stethoscope, show: has("clinical.read") },
+    { k: "imaging", l: "Imagerie", i: ScanLine, show: has("clinical.read") },
     { k: "care", l: "Soins & plans", i: ClipboardList, show: has("clinical.read") },
     { k: "pay", l: "Paiements", i: Wallet, show: has("finance.read") },
     { k: "rx", l: "Ordonnances", i: Pill, show: has("clinical.read") },
@@ -123,6 +126,7 @@ export function PatientView(props: Props) {
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
           {tab === "overview" && <Overview {...props} />}
           {tab === "chart" && <Odontogram patientId={p.id} records={props.teeth} canEdit={has("clinical.write")} />}
+          {tab === "imaging" && <Imaging patientId={p.id} files={props.files} canWrite={has("imaging.write")} />}
           {tab === "care" && <Care {...props} />}
           {tab === "pay" && <Payments {...props} />}
           {tab === "rx" && <Prescriptions {...props} />}

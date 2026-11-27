@@ -22,7 +22,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const scope = (t: { clinicId: AnyPgColumn; patientId: AnyPgColumn }) =>
     and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
 
-  const [teeth, treatments, plans, payments, rx, appts, acts, bal] = await Promise.all([
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files] = await Promise.all([
     clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
     clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
     clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
@@ -31,6 +31,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     agenda ? db.select().from(s.appointments).where(and(scope(s.appointments), gte(s.appointments.startsAt, new Date(Date.now() - 90 * 86400000)))).orderBy(asc(s.appointments.startsAt)) : [],
     clinical ? clinicActs(u.clinicId) : [],
     finance ? patientBalances(u.clinicId, [p.id]) : null,
+    clinical ? db.select({ id: s.attachments.id, kind: s.attachments.kind, tooth: s.attachments.tooth, filename: s.attachments.filename, mime: s.attachments.mime,
+      size: s.attachments.size, note: s.attachments.note, createdAt: s.attachments.createdAt })
+      .from(s.attachments).where(scope(s.attachments)).orderBy(desc(s.attachments.createdAt)) : [],
   ]);
 
   // Reading a medical record is itself an auditable event.
@@ -53,6 +56,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         appointments={appts}
         acts={acts}
         balance={bal?.get(p.id) ?? null}
+        files={files.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }))}
       />
     </div>
   );

@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { run, formToObject, UserError } from "@/lib/action";
 import { can } from "@/lib/auth/rbac";
 import { assertPatient } from "@/lib/guards";
+import { revalidatePath } from "next/cache";
 
 const uuid = z.string().uuid("Identifiant invalide");
 const opt = (max: number) => z.string().max(max).optional().transform((v) => (v ? v : null));
@@ -185,5 +186,18 @@ export async function createPrescription(input: z.input<typeof rxSchema>) {
     const [r] = await db.insert(s.prescriptions).values({ clinicId: u.clinicId, patientId: d.patientId, dentistId: u.id, items: d.items, notes: d.notes || null }).returning({ id: s.prescriptions.id });
     await audit({ clinicId: u.clinicId, userId: u.id, action: "prescription.create", entity: "patient", entityId: d.patientId });
     return { ok: true, id: r.id, message: "Ordonnance créée" };
+  });
+}
+
+export async function deleteAttachment(id: string) {
+  return run(async () => {
+    const u = await requirePermission("imaging.write");
+    z.string().uuid().parse(id);
+    const [row] = await db.delete(s.attachments).where(and(eq(s.attachments.id, id), eq(s.attachments.clinicId, u.clinicId)))
+      .returning({ patientId: s.attachments.patientId, filename: s.attachments.filename });
+    if (!row) throw new UserError("Fichier introuvable");
+    await audit({ clinicId: u.clinicId, userId: u.id, action: "attachment.delete", entity: "patient", entityId: row.patientId, details: row.filename });
+    revalidatePath(`/app/patients/${row.patientId}`);
+    return { ok: true, message: "Fichier supprimé" };
   });
 }
