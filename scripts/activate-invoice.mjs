@@ -4,7 +4,7 @@ import pg from "pg";
 const id = process.argv[2];
 if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) { console.error("usage: node scripts/activate-invoice.mjs <invoice-id>"); process.exit(1); }
 const url = process.env.DATABASE_URL;
-const local = /@(localhost|127\.0\.0\.1|db)[:/]/.test(url ?? "");
+const local = process.env.DATABASE_SSL === "false" || /@(localhost|127\.0\.0\.1|db)[:/]/.test(url ?? "");
 const c = new pg.Client({ connectionString: url, ssl: local ? false : { rejectUnauthorized: true } });
 await c.connect();
 await c.query("BEGIN");

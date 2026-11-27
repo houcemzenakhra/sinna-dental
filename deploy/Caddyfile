@@ -1,0 +1,9 @@
+# Automatic HTTPS (Let's Encrypt) for the clinic's or the hosting provider's domain.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+	# Uploads are capped at 4 MB in the app; leave headroom for multipart overhead.
+	request_body {
+		max_size 6MB
+	}
+}

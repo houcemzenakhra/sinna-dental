@@ -12,9 +12,10 @@ const pool =
   g.__sinnaPool ??
   new Pool({
     connectionString: url,
-    max: 5,
+    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     idleTimeoutMillis: 10_000,
-    ssl: url.includes("localhost") || url.includes("127.0.0.1") ? false : { rejectUnauthorized: true },
+    // TLS is required for any remote database; DATABASE_SSL=false is for a database on the same private network (Docker).
+    ssl: process.env.DATABASE_SSL === "false" || url.includes("localhost") || url.includes("127.0.0.1") ? false : { rejectUnauthorized: true },
   });
 g.__sinnaPool = pool;
 

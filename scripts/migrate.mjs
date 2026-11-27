@@ -5,7 +5,7 @@ import pg from "pg";
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.error("DATABASE_URL is required"); process.exit(1); }
-const local = /localhost|127\.0\.0\.1|@db[:/]/.test(url);
+const local = process.env.DATABASE_SSL === "false" || /localhost|127\.0\.0\.1|@db[:/]/.test(url);
 const client = new pg.Client({ connectionString: url, ssl: local ? false : { rejectUnauthorized: true } });
 await client.connect();
 

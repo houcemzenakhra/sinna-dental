@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env*
+!.env.production.example
+backups
+e2e
+bundle
+scripts/out
