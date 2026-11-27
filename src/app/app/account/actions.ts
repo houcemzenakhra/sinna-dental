@@ -55,7 +55,7 @@ export async function startTotp() {
     await db.update(s.users).set({ totpSecret: secret, totpEnabled: false }).where(eq(s.users.id, u.id));
     const uri = totpUri(secret, u.email);
     const qr = await QRCode.toDataURL(uri, { margin: 1, width: 220, color: { dark: "#06302d", light: "#ffffff" } });
-    return { ok: true, data: { qr, secret } };
+    return { ok: true, message: "Scannez le QR code puis saisissez le code", data: { qr, secret } };
   });
 }
 

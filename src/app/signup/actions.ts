@@ -10,7 +10,7 @@ import { audit, clientIp } from "@/lib/audit";
 import { passwordSchema } from "@/lib/password";
 import { DEFAULT_ACTS } from "@/lib/acts-template";
 
-export const TRIAL_DAYS = 30;
+const TRIAL_DAYS = 30;
 
 const signupSchema = z.object({
   clinic: z.string().trim().min(2, "Nom du cabinet requis").max(120),
