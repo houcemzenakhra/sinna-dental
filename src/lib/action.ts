@@ -1,6 +1,6 @@
 import "server-only";
 import { ZodError } from "zod";
-import { ForbiddenError } from "@/lib/auth/session";
+import { ForbiddenError, SubscriptionError } from "@/lib/auth/session";
 
 export type ActionResult = { ok: true; message?: string; id?: string } | { ok: false; error: string };
 
@@ -11,6 +11,7 @@ export async function run(fn: () => Promise<ActionResult | void>): Promise<Actio
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, error: e.issues[0]?.message ?? "Données invalides" };
     if (e instanceof ForbiddenError) return { ok: false, error: "Votre rôle ne permet pas cette action." };
+    if (e instanceof SubscriptionError) return { ok: false, error: e.message };
     if (e instanceof Error && (e.message.startsWith("Session") || e.message.startsWith("NEXT_"))) {
       if (e.message.startsWith("NEXT_")) throw e;
       return { ok: false, error: e.message };

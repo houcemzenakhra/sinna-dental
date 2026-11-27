@@ -14,11 +14,11 @@ function toHex(buf: ArrayBuffer) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function sha256(input: string) {
+export async function sha256(input: string) {
   return toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input)));
 }
 
-function randomToken() {
+export function randomToken() {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return Buffer.from(bytes).toString("base64url");
@@ -54,7 +54,18 @@ export type SessionUser = {
   role: Role;
   color: string;
   isDemo: boolean;
+  totpEnabled: boolean;
+  clinic: { plan: string; trialEndsAt: Date | null; paidUntil: Date | null; onboarded: boolean };
 };
+
+/** "active" while paid or in trial; "expired" otherwise. Clinics with neither date set are treated as active (legacy). */
+export function subscriptionState(c: SessionUser["clinic"]) {
+  const now = Date.now();
+  if (c.paidUntil && c.paidUntil.getTime() > now) return { status: "active" as const, until: c.paidUntil };
+  if (c.trialEndsAt && c.trialEndsAt.getTime() > now) return { status: "trial" as const, until: c.trialEndsAt };
+  if (!c.paidUntil && !c.trialEndsAt) return { status: "active" as const, until: null };
+  return { status: "expired" as const, until: c.paidUntil ?? c.trialEndsAt };
+}
 
 /** Resolves the current user from the opaque session token. Cached per request. */
 export const getSession = cache(async (): Promise<SessionUser | null> => {
@@ -72,7 +83,12 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       color: schema.users.color,
       active: schema.users.active,
       isDemo: schema.users.isDemo,
+      totpEnabled: schema.users.totpEnabled,
       clinicName: schema.clinics.name,
+      plan: schema.clinics.plan,
+      trialEndsAt: schema.clinics.trialEndsAt,
+      paidUntil: schema.clinics.paidUntil,
+      onboarded: schema.clinics.onboarded,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
@@ -91,7 +107,8 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   }
   return {
     id: r.id, sessionId: r.sessionId, clinicId: r.clinicId, clinicName: r.clinicName,
-    name: r.name, email: r.email, role: r.role, color: r.color, isDemo: r.isDemo,
+    name: r.name, email: r.email, role: r.role, color: r.color, isDemo: r.isDemo, totpEnabled: r.totpEnabled,
+    clinic: { plan: r.plan, trialEndsAt: r.trialEndsAt, paidUntil: r.paidUntil, onboarded: r.onboarded },
   };
 });
 
@@ -119,7 +136,16 @@ export async function requirePermission(perm: Permission) {
   const u = await getSession();
   if (!u) throw new Error("Session expirée, veuillez vous reconnecter.");
   if (!can(u.role, perm)) throw new ForbiddenError(perm);
+  // Optional enforcement: an expired subscription makes the clinic read-only (billing stays reachable).
+  if (process.env.BILLING_ENFORCE === "true" && !perm.endsWith(".read") && perm !== "billing.manage" && perm !== "dashboard.view"
+      && subscriptionState(u.clinic).status === "expired") {
+    throw new SubscriptionError();
+  }
   return u;
+}
+
+export class SubscriptionError extends Error {
+  constructor() { super("Abonnement expiré : le cabinet est en lecture seule. Le titulaire peut renouveler depuis « Abonnement »."); }
 }
 
 export async function destroySession() {

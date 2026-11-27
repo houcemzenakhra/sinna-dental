@@ -1,6 +1,8 @@
 import {
-  pgTable, uuid, text, integer, timestamp, boolean, date, jsonb, index, uniqueIndex, pgEnum,
+  pgTable, uuid, text, integer, timestamp, boolean, date, jsonb, index, uniqueIndex, pgEnum, customType,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const roleEnum = pgEnum("role", ["owner", "dentist", "assistant", "accountant"]);
 export const apptStatusEnum = pgEnum("appt_status", ["booked", "confirmed", "arrived", "in_chair", "done", "no_show", "cancelled"]);
@@ -22,6 +24,13 @@ export const clinics = pgTable("clinics", {
   nif: text("nif"),
   workStart: text("work_start").notNull().default("08:00"),
   workEnd: text("work_end").notNull().default("18:00"),
+  onboarded: boolean("onboarded").notNull().default(true),
+  plan: text("plan").notNull().default("trial"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  paidUntil: timestamp("paid_until", { withTimezone: true }),
+  remindersEnabled: boolean("reminders_enabled").notNull().default(true),
+  reminderTemplateFr: text("reminder_template_fr"),
+  reminderTemplateAr: text("reminder_template_ar"),
   createdAt: createdAt(),
 });
 
@@ -38,6 +47,9 @@ export const users = pgTable("users", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   isDemo: boolean("is_demo").notNull().default(false),
+  totpSecret: text("totp_secret"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  commissionPct: integer("commission_pct").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_clinic_idx").on(t.clinicId)]);
 
@@ -79,6 +91,7 @@ export const patients = pgTable("patients", {
   medications: text("medications"),
   notes: text("notes"),
   consentAt: timestamp("consent_at", { withTimezone: true }),
+  preferredLang: text("preferred_lang").notNull().default("fr"),
   archived: boolean("archived").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [index("patients_clinic_idx").on(t.clinicId), uniqueIndex("patients_file_uq").on(t.clinicId, t.fileNo)]);
@@ -216,5 +229,68 @@ export const auditLogs = pgTable("audit_logs", {
   ip: text("ip"),
   createdAt: createdAt(),
 }, (t) => [index("audit_clinic_idx").on(t.clinicId, t.createdAt)]);
+
+export const passwordResets = pgTable("password_resets", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("password_resets_token_uq").on(t.tokenHash)]);
+
+export const attachments = pgTable("attachments", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("photo"),
+  tooth: integer("tooth"),
+  filename: text("filename").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("attachments_patient_idx").on(t.patientId)]);
+
+export const reminders = pgTable("reminders", {
+  id: id(),
+  clinicId: clinicRef(),
+  appointmentId: uuid("appointment_id").references(() => appointments.id, { onDelete: "cascade" }),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("appointment"),
+  channel: text("channel").notNull(),
+  phone: text("phone"),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("pending"),
+  error: text("error"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("reminders_clinic_idx").on(t.clinicId, t.createdAt), uniqueIndex("reminders_appt_uq").on(t.appointmentId, t.kind)]);
+
+export const invoices = pgTable("invoices", {
+  id: id(),
+  clinicId: clinicRef(),
+  plan: text("plan").notNull(),
+  period: text("period").notNull(),
+  amount: integer("amount").notNull(),
+  provider: text("provider").notNull().default("chargily"),
+  checkoutId: text("checkout_id"),
+  status: text("status").notNull().default("pending"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("invoices_clinic_idx").on(t.clinicId)]);
+
+export const apiTokens = pgTable("api_tokens", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("api_tokens_hash_uq").on(t.tokenHash)]);
 
 export type Role = (typeof roleEnum.enumValues)[number];

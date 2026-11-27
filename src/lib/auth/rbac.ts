@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   "medical.read": "Voir les antécédents médicaux",
   "clinical.read": "Voir le schéma dentaire et les soins",
   "clinical.write": "Saisir le schéma dentaire et les soins",
+  "imaging.write": "Ajouter radios, photos et documents",
   "agenda.read": "Voir l'agenda",
   "agenda.write": "Gérer les rendez-vous",
   "prescriptions.write": "Rédiger des ordonnances",
@@ -27,6 +28,7 @@ export const PERMISSIONS = {
   "settings.manage": "Paramètres du cabinet et tarifs",
   "users.manage": "Gérer les utilisateurs et les rôles",
   "audit.read": "Consulter le journal d'audit",
+  "billing.manage": "Gérer l'abonnement Sinna",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -36,12 +38,12 @@ const ALL = Object.keys(PERMISSIONS) as Permission[];
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   dentist: [
-    "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "clinical.write",
+    "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "clinical.write", "imaging.write",
     "agenda.read", "agenda.write", "prescriptions.write", "finance.read", "finance.write",
     "lab.read", "lab.write", "inventory.read",
   ],
   assistant: [
-    "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read",
+    "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "imaging.write",
     "agenda.read", "agenda.write", "finance.read", "finance.write", "lab.read", "lab.write",
     "inventory.read", "inventory.write",
   ],

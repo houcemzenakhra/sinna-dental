@@ -28,14 +28,14 @@ BEGIN
   DELETE FROM audit_logs WHERE clinic_id IN (SELECT id FROM clinics WHERE email = 'contact@sinna-demo.dz');
   DELETE FROM clinics WHERE email = 'contact@sinna-demo.dz';
 
-  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end)
-  VALUES (c, 'Cabinet Dentaire Dr. Benali', '12 rue Didouche Mourad', 'Alger', '023 45 67 89', 'contact@sinna-demo.dz', '000216099999999', '08:30', '17:30');
+  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end, plan, paid_until, onboarded)
+  VALUES (c, 'Cabinet Dentaire Dr. Benali', '12 rue Didouche Mourad', 'Alger', '023 45 67 89', 'contact@sinna-demo.dz', '000216099999999', '08:30', '17:30', 'cabinet', now() + interval '1 year', true);
 
-  INSERT INTO users (id, clinic_id, name, email, password_hash, role, color, is_demo) VALUES
-    (u_owner, c, 'Dr. Samir Benali', 'titulaire@sinna.dz', pw, 'owner', '#e53a22', true),
-    (u_dent,  c, 'Dr. Lina Haddad', 'dentiste@sinna.dz', pw, 'dentist', '#0a8379', true),
-    (u_ast,   c, 'Nadia Belkacem', 'assistante@sinna.dz', pw, 'assistant', '#08d2b8', true),
-    (u_acc,   c, 'Karim Ouali', 'comptable@sinna.dz', pw, 'accountant', '#d97706', true);
+  INSERT INTO users (id, clinic_id, name, email, password_hash, role, color, is_demo, commission_pct) VALUES
+    (u_owner, c, 'Dr. Samir Benali', 'titulaire@sinna.dz', pw, 'owner', '#e53a22', true, 0),
+    (u_dent,  c, 'Dr. Lina Haddad', 'dentiste@sinna.dz', pw, 'dentist', '#0a8379', true, 35),
+    (u_ast,   c, 'Nadia Belkacem', 'assistante@sinna.dz', pw, 'assistant', '#08d2b8', true, 0),
+    (u_acc,   c, 'Karim Ouali', 'comptable@sinna.dz', pw, 'accountant', '#d97706', true, 0);
 
   INSERT INTO acts (clinic_id, code, name, category, price) VALUES
     (c,'CONS','Consultation et examen','Diagnostic',1500),
@@ -68,7 +68,7 @@ BEGIN
   FOR i IN 1..90 LOOP
     fileno := fileno + 1;
     sex := CASE WHEN random() < 0.55 THEN 'F' ELSE 'M' END;
-    INSERT INTO patients (clinic_id, file_no, first_name, last_name, sex, birth_date, phone, city, blood_group, allergies, conditions, medications, consent_at, created_at)
+    INSERT INTO patients (clinic_id, file_no, first_name, last_name, sex, birth_date, phone, city, blood_group, allergies, conditions, medications, consent_at, created_at, preferred_lang)
     VALUES (c, fileno,
       CASE WHEN sex = 'F' THEN sinna_pick(fn_f) ELSE sinna_pick(fn_m) END,
       sinna_pick(lns), sex,
@@ -80,7 +80,8 @@ BEGIN
       CASE WHEN random() < 0.25 THEN sinna_pick(ARRAY['Diabète type 2','Hypertension artérielle','Asthme','Cardiopathie','Grossesse (2e trimestre)']) END,
       CASE WHEN random() < 0.08 THEN 'Anticoagulant (Sintrom)' END,
       now() - (random() * 400 || ' days')::interval,
-      now() - (random() * 400 || ' days')::interval)
+      now() - (random() * 400 || ' days')::interval,
+      CASE WHEN random() < 0.25 THEN 'ar' ELSE 'fr' END)
     RETURNING id INTO p;
 
     -- Odontogram findings
