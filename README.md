@@ -56,3 +56,23 @@ Demo accounts (password `Sinna2026!`): `titulaire@`, `dentiste@`, `assistante@`,
 ## Production note
 
 The public demo runs on Vercel with Neon (Frankfurt) and fictional data only. Law 18-07 requires real patient data to stay in Algeria unless the ANPDP authorises a transfer: deploy to an Algerian host (Docker + PostgreSQL) for real cabinets and set `DEMO_MODE=false`.
+
+## Documentation
+
+- [Every feature](docs/FEATURES.md)
+- [REST API v1](docs/api.md)
+- [Deploying in Algeria (Docker) and on Vercel](docs/deploy-algeria.md)
+- [Law 18-07 / ANPDP checklist](docs/compliance-anpdp.md)
+- [ADR 001: offline and the Flutter app](docs/adr-001-offline-and-mobile.md)
+- [Validation kit: interviews, outreach, pilot agreement](docs/validation-kit.md)
+
+## Development
+
+```bash
+cp .env.example .env.local      # point DATABASE_URL at a local Postgres
+npm install
+npm run seed                    # migrations + demo clinic
+npm run dev
+npm test && npm run typecheck   # unit tests
+node e2e/rbac.mjs               # e2e (needs Chrome and the dev server)
+```
