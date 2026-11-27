@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, CalendarDays, Users, Armchair, Wallet, FlaskConical, Package, BarChart3, Settings,
-  LogOut, Search, Menu, X, ShieldCheck,
+  LogOut, Search, Menu, X, ShieldCheck, BellRing, CreditCard,
 } from "lucide-react";
 import { Logo } from "./logo";
 import { cn, initials } from "@/lib/utils";
@@ -17,11 +17,13 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Permission }
   { href: "/app/agenda", label: "Agenda", icon: CalendarDays, perm: "agenda.read" },
   { href: "/app/waiting-room", label: "Salle d'attente", icon: Armchair, perm: "agenda.read" },
   { href: "/app/patients", label: "Patients", icon: Users, perm: "patients.read" },
+  { href: "/app/reminders", label: "Rappels & SMS", icon: BellRing, perm: "agenda.write" },
   { href: "/app/finance", label: "Finances", icon: Wallet, perm: "finance.read" },
   { href: "/app/lab", label: "Prothèses & labo", icon: FlaskConical, perm: "lab.read" },
   { href: "/app/inventory", label: "Stock", icon: Package, perm: "inventory.read" },
   { href: "/app/reports", label: "Rapports", icon: BarChart3, perm: "reports.read" },
   { href: "/app/settings", label: "Paramètres", icon: Settings, perm: "settings.manage" },
+  { href: "/app/billing", label: "Abonnement", icon: CreditCard, perm: "billing.manage" },
 ];
 
 export function Shell({ user, perms, roleLabel, logoutAction, children }: {

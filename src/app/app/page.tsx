@@ -29,6 +29,15 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {!u.clinic.onboarded && u.role === "owner" && (
+        <FadeIn>
+          <Link href="/app/welcome" className="glass flex items-center gap-3 px-5 py-4 text-sm font-semibold text-brand-800 transition hover:shadow-lift">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-coral-500 text-white">🚀</span>
+            Terminez la mise en route de votre cabinet (équipe, tarifs, import des patients)
+            <ArrowUpRight className="ml-auto h-4 w-4" />
+          </Link>
+        </FadeIn>
+      )}
       <FadeIn>
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-6 text-white shadow-lift md:p-8">
           <div className="absolute -right-10 -top-16 h-64 w-64 animate-blob rounded-full bg-mint-400/30 blur-3xl" />
