@@ -32,6 +32,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans Variable"', "system-ui", "sans-serif"],
+        arabic: ['"IBM Plex Sans Arabic"', "Tahoma", "sans-serif"],
       },
       borderRadius: { xl2: "1.25rem" },
       boxShadow: {
