@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserPlus, AlertTriangle, Archive, Search } from "lucide-react";
+import { UserPlus, AlertTriangle, Archive, Search, FileSpreadsheet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { patientBalances, searchPatients } from "@/lib/queries";
@@ -32,6 +32,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
           <Link href={archived === "1" ? "/app/patients" : "/app/patients?archived=1"} className="btn-outline">
             <Archive className="h-4 w-4" /> {archived === "1" ? "Patients actifs" : "Archivés"}
           </Link>
+          {can(u.role, "patients.write") && <Link href="/app/patients/import" className="btn-outline"><FileSpreadsheet className="h-4 w-4" /> Importer</Link>}
           {can(u.role, "patients.write") && <Link href="/app/patients/new" className="btn-primary"><UserPlus className="h-4 w-4" /> Nouveau patient</Link>}
         </div>
       </div>

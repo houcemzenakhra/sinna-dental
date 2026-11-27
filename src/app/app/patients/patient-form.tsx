@@ -7,7 +7,7 @@ import { createPatient, updatePatient } from "./actions";
 type P = {
   id?: string; firstName?: string; lastName?: string; sex?: string; birthDate?: string | null; phone?: string | null;
   email?: string | null; address?: string | null; city?: string | null; bloodGroup?: string | null;
-  allergies?: string | null; conditions?: string | null; medications?: string | null; notes?: string | null; consentAt?: Date | null;
+  allergies?: string | null; conditions?: string | null; medications?: string | null; notes?: string | null; consentAt?: Date | null; preferredLang?: string;
 };
 
 export function PatientForm({ patient, showMedical, onDone }: { patient?: P; showMedical: boolean; onDone?: () => void }) {
@@ -40,6 +40,9 @@ export function PatientForm({ patient, showMedical, onDone }: { patient?: P; sho
         <div><label className="label">E-mail</label><input type="email" name="email" defaultValue={p.email ?? ""} className="input" /></div>
         <div><label className="label">Adresse</label><input name="address" defaultValue={p.address ?? ""} className="input" /></div>
         <div><label className="label">Commune</label><input name="city" defaultValue={p.city ?? ""} className="input" /></div>
+        <div><label className="label">Langue des documents et SMS</label>
+          <select name="preferredLang" defaultValue={p.preferredLang ?? "fr"} className="input"><option value="fr">Français</option><option value="ar">العربية (arabe)</option></select>
+        </div>
       </fieldset>
 
       {showMedical && (

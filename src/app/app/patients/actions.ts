@@ -22,6 +22,7 @@ const patientSchema = z.object({
   email: z.string().email("E-mail invalide").max(120).optional().or(z.literal("")).transform((v) => v || null),
   address: opt(200), city: opt(80), bloodGroup: opt(4),
   allergies: opt(300), conditions: opt(300), medications: opt(300), notes: opt(1000),
+  preferredLang: z.enum(["fr", "ar"]).default("fr"),
   consent: z.string().optional(),
 });
 
