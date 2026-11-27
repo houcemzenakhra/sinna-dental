@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Laptop, Smartphone, X, ShieldCheck, ShieldOff } from "lucide-react";
+import { Laptop, Smartphone, X, ShieldCheck, ShieldOff, KeyRound, Copy } from "lucide-react";
 import { useServerAction } from "@/components/ui";
 import { fmtDateTime } from "@/lib/utils";
-import { changePassword, revokeSession, startTotp, confirmTotp, disableTotp } from "./actions";
+import { changePassword, revokeSession, startTotp, confirmTotp, disableTotp, createApiToken, revokeApiToken } from "./actions";
 
 export function PasswordForm({ demo }: { demo: boolean }) {
   const { exec, pending } = useServerAction();
@@ -82,6 +82,39 @@ export function TwoFactorCard({ enabled, demo }: { enabled: boolean; demo: boole
         onClick={() => exec(() => startTotp(), { onDone: (r) => { if (r.ok && r.data) setSetup(r.data); } })}>
         <ShieldCheck className="h-4 w-4" /> {demo ? "Désactivé en démo" : "Activer la double authentification"}
       </button>
+    </div>
+  );
+}
+
+export function ApiTokens({ tokens }: { tokens: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] }) {
+  const { exec, pending } = useServerAction();
+  const [fresh, setFresh] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-600">Pour l&apos;application mobile Sinna ou un outil tiers. Un jeton donne exactement vos droits ; ne le partagez pas. Documentation : <code className="text-xs">/api/v1</code>.</p>
+      {fresh && (
+        <div className="rounded-xl border-2 border-coral-200 bg-coral-50 p-3">
+          <p className="mb-2 text-xs font-semibold text-coral-700">Copiez ce jeton maintenant : il ne sera plus jamais affiché.</p>
+          <div className="flex gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-xs">{fresh}</code>
+            <button type="button" onClick={() => navigator.clipboard.writeText(fresh)} className="btn-outline h-auto px-2" aria-label="Copier"><Copy className="h-4 w-4" /></button>
+          </div>
+        </div>
+      )}
+      <form ref={form} className="flex gap-2" action={(fd) => exec(() => createApiToken(String(fd.get("name") ?? "")), { onDone: (r) => { if (r.ok && r.data) { setFresh(r.data.token); form.current?.reset(); } } })}>
+        <input name="name" required minLength={2} maxLength={40} className="input" placeholder="Ex. Téléphone Dr Benali" />
+        <button className="btn-primary shrink-0" disabled={pending}><KeyRound className="h-4 w-4" /> Créer</button>
+      </form>
+      <ul className="space-y-2">
+        {tokens.map((t) => (
+          <li key={t.id} className="flex items-center gap-3 rounded-xl bg-ink-50/70 p-3 text-sm">
+            <KeyRound className="h-4 w-4 text-brand-600" />
+            <div className="min-w-0 flex-1"><p className="font-semibold text-ink-800">{t.name}</p><p className="text-xs text-ink-500">Créé {fmtDateTime(t.createdAt)} · {t.lastUsedAt ? `utilisé ${fmtDateTime(t.lastUsedAt)}` : "jamais utilisé"}</p></div>
+            <button disabled={pending} onClick={() => exec(() => revokeApiToken(t.id))} className="btn-ghost h-8 px-2 text-xs text-coral-600">Révoquer</button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
