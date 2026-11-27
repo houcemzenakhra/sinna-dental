@@ -154,6 +154,16 @@ BEGIN
     END LOOP;
   END LOOP;
 
+  -- Old check-ups (7 to 11 months ago) so the 6-month recall list has patients in the demo.
+  FOR i IN 1..12 LOOP
+    SELECT id INTO p FROM patients pp WHERE clinic_id = c
+      AND NOT EXISTS (SELECT 1 FROM appointments ap WHERE ap.patient_id = pp.id) ORDER BY random() LIMIT 1;
+    EXIT WHEN p IS NULL;
+    t := now() - ((210 + floor(random() * 120)::int) || ' days')::interval;
+    INSERT INTO appointments (clinic_id, patient_id, dentist_id, starts_at, ends_at, type, chair, status)
+    VALUES (c, p, u_owner, t, t + interval '30 minutes', 'Contrôle', 1, 'done');
+  END LOOP;
+
   -- Prescriptions
   INSERT INTO prescriptions (clinic_id, patient_id, dentist_id, items, created_at)
   SELECT c, id, u_owner,
