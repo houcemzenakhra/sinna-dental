@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, CalendarDays, Users, Armchair, Wallet, FlaskConical, Package, BarChart3, Settings,
-  LogOut, Search, Menu, X, ShieldCheck, BellRing, CreditCard,
+  LogOut, Search, Menu, X, ShieldCheck, BellRing, CreditCard, HandCoins,
 } from "lucide-react";
 import { Logo } from "./logo";
 import { cn, initials } from "@/lib/utils";
@@ -22,6 +22,7 @@ const NAV: { href: string; label: string; icon: typeof Users; perm: Permission }
   { href: "/app/lab", label: "Prothèses & labo", icon: FlaskConical, perm: "lab.read" },
   { href: "/app/inventory", label: "Stock", icon: Package, perm: "inventory.read" },
   { href: "/app/reports", label: "Rapports", icon: BarChart3, perm: "reports.read" },
+  { href: "/app/retro", label: "Rétrocessions", icon: HandCoins, perm: "retro.read" },
   { href: "/app/settings", label: "Paramètres", icon: Settings, perm: "settings.manage" },
   { href: "/app/billing", label: "Abonnement", icon: CreditCard, perm: "billing.manage" },
 ];

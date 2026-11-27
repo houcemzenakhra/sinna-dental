@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   "inventory.read": "Voir le stock",
   "inventory.write": "Gérer le stock",
   "reports.read": "Voir les rapports et le chiffre d'affaires",
+  "retro.read": "Voir les rétrocessions (les siennes, ou toutes avec les rapports)",
   "settings.manage": "Paramètres du cabinet et tarifs",
   "users.manage": "Gérer les utilisateurs et les rôles",
   "audit.read": "Consulter le journal d'audit",
@@ -40,7 +41,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   dentist: [
     "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "clinical.write", "imaging.write",
     "agenda.read", "agenda.write", "prescriptions.write", "finance.read", "finance.write",
-    "lab.read", "lab.write", "inventory.read",
+    "lab.read", "lab.write", "inventory.read", "retro.read",
   ],
   assistant: [
     "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "imaging.write",
@@ -49,7 +50,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   ],
   accountant: [
     "dashboard.view", "patients.read", "finance.read", "finance.write", "expenses.write",
-    "lab.read", "inventory.read", "reports.read",
+    "lab.read", "inventory.read", "reports.read", "retro.read",
   ],
 };
 
