@@ -103,7 +103,7 @@ export function normalizePhone(v: unknown): string | null {
   if (!d) return null;
   if (d.startsWith("00213")) d = "0" + d.slice(5);
   else if (d.startsWith("213")) d = "0" + d.slice(3);
-  else if (d.length === 9) d = "0" + d;
+  else if (d.length === 9 && /^[567]/.test(d)) d = "0" + d; // mobile typed without its leading 0
   return d.length >= 9 && d.length <= 13 ? d : null;
 }
 

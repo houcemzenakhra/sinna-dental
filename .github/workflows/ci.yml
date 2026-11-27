@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sinna
+          POSTGRES_PASSWORD: sinna
+          POSTGRES_DB: sinna
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sinna" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://sinna:sinna@localhost:5432/sinna
+      DEMO_MODE: "true"
+      AUTH_SECRET: ci-only-secret-not-used-anywhere-else
+      CRON_SECRET: ci-only-cron
+      APP_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Migrate and seed demo data
+        run: npm run seed
+      - name: Build
+        run: npm run build
+      - name: Start server
+        run: |
+          npx next start -p 3000 > /tmp/server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/api/health && break; sleep 1; done
+      - name: E2E · role access matrix and lockout
+        run: node e2e/rbac.mjs
+      - name: E2E · clinical flow
+        run: node e2e/flow.mjs
+      - name: E2E · signup, 2FA, import, imaging
+        run: node e2e/pilot.mjs
+      - name: Cron endpoints reject missing secret
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/cron/reminders)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/reminders)" = "200"
+      - name: Server log
+        if: failure()
+        run: tail -n 200 /tmp/server.log
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t sinna:ci .

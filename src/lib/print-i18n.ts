@@ -34,4 +34,4 @@ export const docDate = (d: Date | string, lang: DocLang) =>
   new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ-u-nu-latn" : "fr-FR", { day: "2-digit", month: "long", year: "numeric", timeZone: "Africa/Algiers" }).format(new Date(d));
 
 export const docDA = (n: number, lang: DocLang) =>
-  `${new Intl.NumberFormat("fr-DZ").format(Math.round(n)).replace(/ | /g, " ")} ${lang === "ar" ? "د.ج" : "DA"}`;
+  `${new Intl.NumberFormat("fr-DZ").format(Math.round(n)).replace(/[\u00a0\u202f]/g, " ")} ${lang === "ar" ? "د.ج" : "DA"}`;
