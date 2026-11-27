@@ -4,7 +4,7 @@ import { PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, ROLE_STYLE } from "@/lib/aut
 import { db, schema as s } from "@/lib/db";
 import { cn, initials } from "@/lib/utils";
 import { FadeIn } from "@/components/ui";
-import { PasswordForm, SessionList } from "./account-view";
+import { PasswordForm, SessionList, TwoFactorCard } from "./account-view";
 
 export const metadata = { title: "Mon compte" };
 
@@ -30,6 +30,10 @@ export default async function Account() {
           <SessionList current={u.sessionId} sessions={sessions.map((x) => ({ ...x, createdAt: x.createdAt.toISOString(), lastSeenAt: x.lastSeenAt.toISOString() }))} />
         </FadeIn>
       </div>
+      <FadeIn delay={0.12} className="card p-6 md:w-1/2">
+        <h2 className="mb-4 font-bold text-ink-950">Double authentification (2FA)</h2>
+        <TwoFactorCard enabled={u.totpEnabled} demo={u.isDemo && process.env.DEMO_MODE === "true"} />
+      </FadeIn>
       <FadeIn delay={0.15} className="card p-6">
         <h2 className="mb-3 font-bold text-ink-950">Mes autorisations</h2>
         <div className="flex flex-wrap gap-2">{ROLE_PERMISSIONS[u.role].map((p) => <span key={p} className="chip bg-brand-50 text-brand-800">{PERMISSIONS[p]}</span>)}</div>

@@ -7,7 +7,7 @@ import { Modal, useServerAction } from "@/components/ui";
 import { ROLE_LABEL, ROLE_STYLE } from "@/lib/auth/rbac";
 import { cn, formatDA, fmtDateTime, initials } from "@/lib/utils";
 import type { schema } from "@/lib/db/schema-types";
-import { createUser, forceLogout, resetUserPassword, saveAct, setUserActive, setUserRole, toggleAct, updateClinic } from "./actions";
+import { createUser, forceLogout, resetUserPassword, resetUserTotp, setUserCommission, saveAct, setUserActive, setUserRole, toggleAct, updateClinic } from "./actions";
 
 type Role = keyof typeof ROLE_LABEL;
 
@@ -34,7 +34,7 @@ export function ClinicForm({ clinic }: { clinic: { name: string; address: string
   );
 }
 
-type U = { id: string; name: string; email: string; role: Role; active: boolean; color: string; lastLoginAt: string | null; sessions: number; locked: boolean; isDemo: boolean };
+type U = { id: string; name: string; email: string; role: Role; active: boolean; color: string; lastLoginAt: string | null; sessions: number; locked: boolean; isDemo: boolean; totpEnabled: boolean; commissionPct: number };
 
 export function UsersPanel({ users, meId }: { users: U[]; meId: string }) {
   const { exec, pending } = useServerAction();
@@ -60,6 +60,8 @@ export function UsersPanel({ users, meId }: { users: U[]; meId: string }) {
                   {!x.active && <span className="chip bg-ink-200 text-ink-600">Désactivé</span>}
                   {x.locked && <span className="chip bg-coral-100 text-coral-700"><Lock className="h-3 w-3" /> Verrouillé</span>}
                   <span className="chip bg-mint-50 text-brand-700">{x.sessions} session{x.sessions > 1 ? "s" : ""}</span>
+                  {x.totpEnabled && <span className="chip bg-brand-100 text-brand-800">2FA</span>}
+                  {x.role === "dentist" && x.commissionPct > 0 && <span className="chip bg-coral-50 text-coral-700">Rétrocession {x.commissionPct} %</span>}
                 </div>
                 <p className="mt-2 text-xs text-ink-400">Dernière connexion : {x.lastLoginAt ? fmtDateTime(x.lastLoginAt) : "jamais"}</p>
               </div>
@@ -70,6 +72,14 @@ export function UsersPanel({ users, meId }: { users: U[]; meId: string }) {
                   {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                 </select>
                 <button disabled={pending} onClick={() => setReset(x)} className="btn-outline h-9 text-xs"><KeyRound className="h-3.5 w-3.5" /> Mot de passe</button>
+                {x.totpEnabled && <button disabled={pending} onClick={() => exec(() => resetUserTotp(x.id))} className="btn-outline h-9 text-xs">Retirer la 2FA</button>}
+                {x.role === "dentist" && (
+                  <label className="flex items-center gap-1 text-xs text-ink-500">Rétro.
+                    <input type="number" min={0} max={100} defaultValue={x.commissionPct} disabled={pending}
+                      onBlur={(e) => { const v = Number(e.target.value); if (v !== x.commissionPct) exec(() => setUserCommission(x.id, v)); }}
+                      className="input h-9 w-16 text-xs" aria-label="Pourcentage de rétrocession" /> %
+                  </label>
+                )}
                 <button disabled={pending} onClick={() => exec(() => forceLogout(x.id))} className="btn-outline h-9 text-xs"><LogOut className="h-3.5 w-3.5" /> Déconnecter</button>
                 <button disabled={pending} onClick={() => exec(() => setUserActive(x.id, !x.active))} className={cn("btn h-9 text-xs", x.active ? "bg-coral-50 text-coral-700 hover:bg-coral-100" : "bg-brand-50 text-brand-800")}>
                   <Power className="h-3.5 w-3.5" /> {x.active ? "Désactiver" : "Réactiver"}

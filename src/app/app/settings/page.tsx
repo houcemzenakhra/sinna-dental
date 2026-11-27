@@ -49,7 +49,7 @@ async function ClinicTab({ clinicId }: { clinicId: string }) {
 async function UsersTab({ clinicId, meId }: { clinicId: string; meId: string }) {
   const [users, sessions] = await Promise.all([
     db.select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, color: s.users.color,
-      lastLoginAt: s.users.lastLoginAt, lockedUntil: s.users.lockedUntil, isDemo: s.users.isDemo })
+      lastLoginAt: s.users.lastLoginAt, lockedUntil: s.users.lockedUntil, isDemo: s.users.isDemo, totpEnabled: s.users.totpEnabled, commissionPct: s.users.commissionPct })
       .from(s.users).where(eq(s.users.clinicId, clinicId)).orderBy(asc(s.users.name)),
     db.select({ userId: s.sessions.userId }).from(s.sessions).innerJoin(s.users, eq(s.users.id, s.sessions.userId))
       .where(and(eq(s.users.clinicId, clinicId), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, new Date()))),

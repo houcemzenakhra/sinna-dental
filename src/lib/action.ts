@@ -2,7 +2,7 @@ import "server-only";
 import { ZodError } from "zod";
 import { ForbiddenError, SubscriptionError } from "@/lib/auth/session";
 
-export type ActionResult = { ok: true; message?: string; id?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string; id?: string; data?: any } | { ok: false; error: string };
 
 /** Wraps a server action so validation and permission failures come back as messages, never stack traces. */
 export async function run(fn: () => Promise<ActionResult | void>): Promise<ActionResult> {

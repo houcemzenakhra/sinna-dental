@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef } from "react";
-import { Laptop, Smartphone, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Laptop, Smartphone, X, ShieldCheck, ShieldOff } from "lucide-react";
 import { useServerAction } from "@/components/ui";
 import { fmtDateTime } from "@/lib/utils";
-import { changePassword, revokeSession } from "./actions";
+import { changePassword, revokeSession, startTotp, confirmTotp, disableTotp } from "./actions";
 
 export function PasswordForm({ demo }: { demo: boolean }) {
   const { exec, pending } = useServerAction();
@@ -42,5 +42,46 @@ export function SessionList({ sessions, current }: { sessions: { id: string; ip:
         );
       })}
     </ul>
+  );
+}
+
+export function TwoFactorCard({ enabled, demo }: { enabled: boolean; demo: boolean }) {
+  const { exec, pending } = useServerAction();
+  const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
+  if (enabled) {
+    return (
+      <div className="space-y-3">
+        <p className="flex items-center gap-2 rounded-xl bg-mint-50 px-3 py-2 text-sm font-semibold text-brand-800"><ShieldCheck className="h-4 w-4" /> Active : un code est demandé à chaque connexion.</p>
+        <form className="space-y-2" action={(fd) => exec(() => disableTotp(String(fd.get("password")), String(fd.get("code"))))}>
+          <input name="password" type="password" required className="input" placeholder="Mot de passe" autoComplete="current-password" />
+          <input name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required className="input font-mono tracking-widest" placeholder="Code à 6 chiffres" />
+          <button className="btn-secondary w-full text-coral-700" disabled={pending}><ShieldOff className="h-4 w-4" /> Désactiver</button>
+        </form>
+      </div>
+    );
+  }
+  if (setup) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-ink-600">1. Scannez ce QR code avec Google Authenticator, Microsoft Authenticator ou Aegis.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={setup.qr} alt="QR code de double authentification" width={180} height={180} className="mx-auto rounded-xl border border-ink-100 bg-white p-2" />
+        <p className="break-all text-center font-mono text-[11px] text-ink-400">{setup.secret}</p>
+        <p className="text-sm text-ink-600">2. Saisissez le code affiché pour confirmer.</p>
+        <form className="flex gap-2" action={(fd) => exec(() => confirmTotp(String(fd.get("code"))), { onDone: (r) => r.ok && setSetup(null) })}>
+          <input name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoFocus className="input font-mono tracking-widest" placeholder="000000" />
+          <button className="btn-primary" disabled={pending}>Activer</button>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-600">Ajoutez un code temporaire de votre téléphone en plus du mot de passe. Recommandé pour le titulaire et le comptable.</p>
+      <button className="btn-primary w-full" disabled={pending || demo}
+        onClick={() => exec(() => startTotp(), { onDone: (r) => { if (r.ok && r.data) setSetup(r.data); } })}>
+        <ShieldCheck className="h-4 w-4" /> {demo ? "Désactivé en démo" : "Activer la double authentification"}
+      </button>
+    </div>
   );
 }

@@ -39,7 +39,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------------- Server action runner ---------------- */
-type Result = { ok: true; message?: string; id?: string } | { ok: false; error: string };
+export type Result = { ok: true; message?: string; id?: string; data?: any } | { ok: false; error: string };
 
 export function useServerAction() {
   const toast = useToast();

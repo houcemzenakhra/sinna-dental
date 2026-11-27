@@ -154,3 +154,27 @@ export async function toggleAct(id: string, active: boolean) {
     return { ok: true, message: active ? "Acte réactivé" : "Acte retiré du catalogue" };
   });
 }
+
+/** Owner recovery path when a team member loses their phone. */
+export async function resetUserTotp(id: string) {
+  return run(async () => {
+    const u = await requirePermission("users.manage");
+    const t = await targetUser(u.clinicId, id);
+    await db.update(s.users).set({ totpEnabled: false, totpSecret: null }).where(eq(s.users.id, t.id));
+    await revokeAll(t.id);
+    await audit({ clinicId: u.clinicId, userId: u.id, action: "user.2fa_reset", details: t.email });
+    return { ok: true, message: "Double authentification retirée · l'utilisateur pourra la réactiver" };
+  });
+}
+
+/** Share of the fees an associate dentist keeps (rétrocession), used by the Rétrocessions report. */
+export async function setUserCommission(id: string, pct: number) {
+  return run(async () => {
+    const u = await requirePermission("users.manage");
+    const t = await targetUser(u.clinicId, id);
+    const v = z.coerce.number().int().min(0, "Entre 0 et 100").max(100, "Entre 0 et 100").parse(pct);
+    await db.update(s.users).set({ commissionPct: v }).where(eq(s.users.id, t.id));
+    await audit({ clinicId: u.clinicId, userId: u.id, action: "user.commission", details: `${t.email} → ${v} %` });
+    return { ok: true, message: `Rétrocession fixée à ${v} %` };
+  });
+}
