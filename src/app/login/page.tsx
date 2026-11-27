@@ -7,7 +7,8 @@ import { ShieldCheck, WifiOff, Sparkles } from "lucide-react";
 
 export const metadata = { title: "Connexion" };
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+  const sp = await searchParams;
   if (await getSession()) redirect("/app");
   const demo = process.env.DEMO_MODE === "true";
   return (
@@ -39,7 +40,7 @@ export default async function LoginPage() {
       </section>
 
       <section className="relative flex items-center justify-center p-6">
-        <LoginForm demo={demo} />
+        <LoginForm demo={demo} notice={sp.reset ? "Mot de passe modifié. Connectez-vous avec le nouveau." : undefined} />
       </section>
     </main>
   );

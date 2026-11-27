@@ -13,7 +13,7 @@ const DEMO = [
   { email: "comptable@sinna.dz", role: "Comptable", icon: Calculator, tone: "from-amber-400 to-amber-600" },
 ];
 
-export function LoginForm({ demo }: { demo: boolean }) {
+export function LoginForm({ demo, notice }: { demo: boolean; notice?: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   const email = useRef<HTMLInputElement>(null);
   const pwd = useRef<HTMLInputElement>(null);
@@ -29,6 +29,7 @@ export function LoginForm({ demo }: { demo: boolean }) {
       <h2 className="text-2xl font-bold text-ink-950">Bon retour 👋</h2>
       <p className="mt-1 text-sm text-ink-500">Connectez-vous à l&apos;espace de votre cabinet.</p>
 
+      {notice && <p className="mt-5 rounded-xl bg-mint-50 px-3 py-2 text-sm font-medium text-brand-800">{notice}</p>}
       <form action={action} className="mt-7 space-y-4">
         <div>
           <label className="label" htmlFor="email">E-mail</label>
@@ -38,7 +39,10 @@ export function LoginForm({ demo }: { demo: boolean }) {
           </div>
         </div>
         <div>
-          <label className="label" htmlFor="password">Mot de passe</label>
+          <div className="flex items-center justify-between">
+            <label className="label" htmlFor="password">Mot de passe</label>
+            <a href="/forgot" className="mb-1.5 text-xs font-semibold text-brand-700 hover:underline">Oublié ?</a>
+          </div>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
             <input ref={pwd} id="password" name="password" type="password" autoComplete="current-password" required className="input pl-9" placeholder="••••••••" />
@@ -56,6 +60,8 @@ export function LoginForm({ demo }: { demo: boolean }) {
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Se connecter <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></>}
         </button>
       </form>
+
+      <p className="mt-6 text-center text-sm text-ink-500">Nouveau cabinet ? <a href="/signup" className="font-semibold text-brand-700 hover:underline">Essai gratuit 30 jours</a></p>
 
       {demo && (
         <div className="mt-8">
