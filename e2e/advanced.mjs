@@ -129,5 +129,18 @@ if (step("plans")) {
   await p.getByText(/encaissés · reçu n°/).first().waitFor({ timeout: 20000 }); ok(true, "installment cashed with a receipt");
 }
 
+if (step("huddle")) {
+  await login("titulaire@sinna.dz");
+  await p.goto(base + "/app/huddle");
+  await p.getByText("Patients du jour").waitFor(); ok(true, "huddle renders for owner");
+  ok(await p.getByText("Soins acceptés non planifiés").isVisible(), "unscheduled treatment pipeline shown");
+  ok(await p.getByText("Acceptation des plans de traitement").isVisible(), "case acceptance shown");
+  await login("comptable@sinna.dz");
+  await p.goto(base + "/app/huddle"); await p.waitForLoadState("networkidle");
+  ok(await p.getByText("Accès réservé").isVisible(), "accountant has no agenda → huddle forbidden");
+  await p.goto(base + "/app/booking"); await p.waitForLoadState("networkidle");
+  ok(await p.getByText("Accès réservé").isVisible(), "accountant cannot open booking inbox");
+}
+
 console.log(errs.length ? `page errors: ${errs.join(" | ")}` : "no page errors");
 await b.close();

@@ -7,7 +7,7 @@ const deny = {
   "titulaire@sinna.dz": [],
   "dentiste@sinna.dz": ["/app/reports", "/app/settings", "/app/billing"],
   "assistante@sinna.dz": ["/app/reports", "/app/retro", "/app/settings", "/app/billing"],
-  "comptable@sinna.dz": ["/app/agenda", "/app/patients/new", "/app/patients/import", "/app/reminders", "/app/settings", "/app/billing"],
+  "comptable@sinna.dz": ["/app/agenda", "/app/huddle", "/app/booking", "/app/patients/new", "/app/patients/import", "/app/reminders", "/app/settings", "/app/billing"],
 };
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 let failures = 0;
