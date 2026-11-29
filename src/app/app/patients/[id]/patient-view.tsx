@@ -16,6 +16,7 @@ import { IntakeCard, type IntakeMeta } from "@/components/patient/intake-card";
 import { PerioPanel, type PerioRecord } from "@/components/patient/perio-chart";
 import { NotesPanel, type NoteRecord } from "@/components/patient/notes-panel";
 import { ExplainPlan } from "@/components/patient/explain-plan";
+import { PaymentPlans, type PaymentPlanRec } from "@/components/patient/payment-plans";
 import { PatientForm } from "../patient-form";
 import { addTreatment, createPlan, createPrescription, setArchived, setPlanStatus, setTreatmentStatus } from "../actions";
 import { addPayment } from "../../finance/actions";
@@ -37,6 +38,7 @@ type Props = {
   perio: PerioRecord[];
   notes: NoteRecord[];
   aiOn: boolean;
+  paymentPlans: PaymentPlanRec[];
 };
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -348,7 +350,7 @@ function ActForm({ patientId, acts, planId, status, onDone }: { patientId: strin
   );
 }
 
-function Payments({ patient: p, payments, balance, perms }: Props) {
+function Payments({ patient: p, payments, balance, perms, paymentPlans, plans }: Props) {
   const [open, setOpen] = useState(false);
   const { exec, pending } = useServerAction();
   return (
@@ -363,6 +365,8 @@ function Payments({ patient: p, payments, balance, perms }: Props) {
           ))}
         </div>
       )}
+      <PaymentPlans patientId={p.id} plans={paymentPlans} due={Math.max(0, balance?.due ?? 0)} canWrite={perms.includes("finance.write")}
+        treatmentPlans={plans.filter((x) => x.status !== "refused").map((x) => ({ id: x.id, title: x.title }))} />
       {perms.includes("finance.write") && <button onClick={() => setOpen(true)} className="btn-accent"><Wallet className="h-4 w-4" /> Encaisser un paiement</button>}
       <div className="card overflow-hidden">
         <table className="table-base">

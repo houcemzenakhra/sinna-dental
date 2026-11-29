@@ -23,7 +23,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
 
   const medicalRead = can(u.role, "medical.read");
-  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio, notes, [clinic]] = await Promise.all([
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio, notes, [clinic], pplans, insts] = await Promise.all([
     clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
     clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
     clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
@@ -44,6 +44,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       objective: s.clinicalNotes.objective, assessment: s.clinicalNotes.assessment, plan: s.clinicalNotes.plan, aiDrafted: s.clinicalNotes.aiDrafted })
       .from(s.clinicalNotes).leftJoin(s.users, eq(s.users.id, s.clinicalNotes.dentistId)).where(scope(s.clinicalNotes)).orderBy(desc(s.clinicalNotes.createdAt)).limit(30) : [],
     db.select({ aiEnabled: s.clinics.aiEnabled }).from(s.clinics).where(eq(s.clinics.id, u.clinicId)),
+    finance ? db.select().from(s.paymentPlans).where(scope(s.paymentPlans)).orderBy(desc(s.paymentPlans.createdAt)) : [],
+    finance ? db.select({ i: s.installments }).from(s.installments).innerJoin(s.paymentPlans, eq(s.paymentPlans.id, s.installments.paymentPlanId))
+      .where(scope(s.paymentPlans)).orderBy(asc(s.installments.seq)) : [],
   ]);
 
   // Reading a medical record is itself an auditable event.
@@ -67,6 +70,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         acts={acts}
         balance={bal?.get(p.id) ?? null}
         files={files.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }))}
+        paymentPlans={pplans.map((pp) => ({ id: pp.id, label: pp.label, total: pp.total, status: pp.status, createdAt: pp.createdAt.toISOString(),
+          installments: insts.filter((x) => x.i.paymentPlanId === pp.id).map(({ i }) => ({ id: i.id, seq: i.seq, dueDate: i.dueDate, amount: i.amount, paidAt: i.paidAt?.toISOString() ?? null, paymentId: i.paymentId })) }))}
         notes={notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() }))}
         aiOn={clinic.aiEnabled && can(u.role, "ai.use")}
         perio={perio.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))}

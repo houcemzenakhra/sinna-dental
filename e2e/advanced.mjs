@@ -112,5 +112,22 @@ if (step("notes")) {
   } else console.log("skip explain (no plan on this patient)");
 }
 
+if (step("plans")) {
+  await login("assistante@sinna.dz");
+  await p.goto(patientUrl ?? base + "/app/patients/03293644-3cc0-4e34-86ba-e25fdcacee54");
+  await p.getByRole("button", { name: "Paiements" }).click();
+  await p.getByRole("button", { name: "Nouvel échéancier" }).click();
+  const m = p.locator(".fixed form");
+  await m.locator("input[type=number]").nth(0).fill("60000");
+  await m.locator("input[type=number]").nth(1).fill("15000");
+  await m.locator("input[type=number]").nth(2).fill("3");
+  await m.getByText("15 000").first().waitFor();
+  await m.getByRole("button", { name: "Créer l'échéancier" }).click();
+  await p.getByText("Échéancier créé : 4 échéances").first().waitFor({ timeout: 20000 }); ok(true, "payment plan created (deposit + 3)");
+  await p.getByRole("button", { name: "À encaisser" }).first().click();
+  await p.locator(".fixed").getByRole("button", { name: /Espèces/ }).click();
+  await p.getByText(/encaissés · reçu n°/).first().waitFor({ timeout: 20000 }); ok(true, "installment cashed with a receipt");
+}
+
 console.log(errs.length ? `page errors: ${errs.join(" | ")}` : "no page errors");
 await b.close();
