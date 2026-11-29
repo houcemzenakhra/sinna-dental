@@ -30,6 +30,8 @@ export const PERMISSIONS = {
   "users.manage": "Gérer les utilisateurs et les rôles",
   "audit.read": "Consulter le journal d'audit",
   "billing.manage": "Gérer l'abonnement Sinna",
+  "booking.manage": "Traiter les demandes de rendez-vous en ligne et la liste d'attente",
+  "ai.use": "Utiliser l'assistant IA (notes cliniques, explications patient)",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -41,12 +43,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   dentist: [
     "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "clinical.write", "imaging.write",
     "agenda.read", "agenda.write", "prescriptions.write", "finance.read", "finance.write",
-    "lab.read", "lab.write", "inventory.read", "retro.read",
+    "lab.read", "lab.write", "inventory.read", "retro.read", "booking.manage", "ai.use",
   ],
   assistant: [
     "dashboard.view", "patients.read", "patients.write", "medical.read", "clinical.read", "imaging.write",
     "agenda.read", "agenda.write", "finance.read", "finance.write", "lab.read", "lab.write",
-    "inventory.read", "inventory.write",
+    "inventory.read", "inventory.write", "booking.manage",
   ],
   accountant: [
     "dashboard.view", "patients.read", "finance.read", "finance.write", "expenses.write",

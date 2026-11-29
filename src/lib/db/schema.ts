@@ -31,6 +31,11 @@ export const clinics = pgTable("clinics", {
   remindersEnabled: boolean("reminders_enabled").notNull().default(true),
   reminderTemplateFr: text("reminder_template_fr"),
   reminderTemplateAr: text("reminder_template_ar"),
+  bookingSlug: text("booking_slug").unique(),
+  bookingEnabled: boolean("booking_enabled").notNull().default(false),
+  bookingSlotMin: integer("booking_slot_min").notNull().default(30),
+  bookingMessage: text("booking_message"),
+  aiEnabled: boolean("ai_enabled").notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -292,5 +297,94 @@ export const apiTokens = pgTable("api_tokens", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("api_tokens_hash_uq").on(t.tokenHash)]);
+
+/** Requests from the public booking page and the ASAP waitlist (online or added by staff). */
+export const bookingRequests = pgTable("booking_requests", {
+  id: id(),
+  clinicId: clinicRef(),
+  kind: text("kind").notNull().default("booking"), // booking | waitlist
+  source: text("source").notNull().default("online"), // online | staff
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone").notNull(),
+  reason: text("reason"),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  flexibility: text("flexibility"),
+  status: text("status").notNull().default("new"), // new | booked | declined | contacted
+  patientId: uuid("patient_id").references(() => patients.id, { onDelete: "set null" }),
+  appointmentId: uuid("appointment_id").references(() => appointments.id, { onDelete: "set null" }),
+  ipHash: text("ip_hash"),
+  handledBy: uuid("handled_by").references(() => users.id),
+  handledAt: timestamp("handled_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("booking_clinic_idx").on(t.clinicId, t.status, t.createdAt)]);
+
+/** Medical-history questionnaire filled on the patient's phone through a one-time link. */
+export const intakeForms = pgTable("intake_forms", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  lang: text("lang").notNull().default("fr"),
+  status: text("status").notNull().default("pending"), // pending | submitted | expired
+  answers: jsonb("answers").$type<Record<string, string | boolean>>(),
+  signature: text("signature"),
+  signedName: text("signed_name"),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("intake_token_uq").on(t.tokenHash), index("intake_patient_idx").on(t.clinicId, t.patientId)]);
+
+export type PerioSite = { pd: number | null; bop: boolean; rec: number | null };
+export type PerioTooth = { b: PerioSite[]; l: PerioSite[]; mob: number; missing: boolean };
+
+export const perioCharts = pgTable("perio_charts", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  dentistId: uuid("dentist_id").references(() => users.id),
+  teeth: jsonb("teeth").$type<Record<string, PerioTooth>>().notNull(),
+  notes: text("notes"),
+  createdAt: createdAt(),
+}, (t) => [index("perio_patient_idx").on(t.clinicId, t.patientId, t.createdAt)]);
+
+export const clinicalNotes = pgTable("clinical_notes", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  dentistId: uuid("dentist_id").references(() => users.id),
+  transcript: text("transcript"),
+  subjective: text("subjective"),
+  objective: text("objective"),
+  assessment: text("assessment"),
+  plan: text("plan"),
+  aiDrafted: boolean("ai_drafted").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [index("notes_patient_idx").on(t.clinicId, t.patientId, t.createdAt)]);
+
+/** Échéancier: a balance split into dated installments. */
+export const paymentPlans = pgTable("payment_plans", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  treatmentPlanId: uuid("treatment_plan_id").references(() => plans.id, { onDelete: "set null" }),
+  label: text("label").notNull(),
+  total: integer("total").notNull(),
+  status: text("status").notNull().default("active"), // active | completed | cancelled
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("pplans_patient_idx").on(t.clinicId, t.patientId)]);
+
+export const installments = pgTable("installments", {
+  id: id(),
+  clinicId: clinicRef(),
+  paymentPlanId: uuid("payment_plan_id").notNull().references(() => paymentPlans.id, { onDelete: "cascade" }),
+  seq: integer("seq").notNull(),
+  dueDate: date("due_date").notNull(),
+  amount: integer("amount").notNull(),
+  paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+}, (t) => [index("inst_clinic_due_idx").on(t.clinicId, t.dueDate), index("inst_plan_idx").on(t.paymentPlanId)]);
 
 export type Role = (typeof roleEnum.enumValues)[number];

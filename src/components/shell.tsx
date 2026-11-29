@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, CalendarDays, Users, Armchair, Wallet, FlaskConical, Package, BarChart3, Settings,
-  LogOut, Search, Menu, X, ShieldCheck, BellRing, CreditCard, HandCoins,
+  LogOut, Search, Menu, X, ShieldCheck, BellRing, CreditCard, HandCoins, Globe, Sunrise,
 } from "lucide-react";
 import { Logo } from "./logo";
 import { cn, initials } from "@/lib/utils";
@@ -14,7 +14,9 @@ import type { Permission } from "@/lib/auth/rbac";
 
 const NAV: { href: string; label: string; icon: typeof Users; perm: Permission }[] = [
   { href: "/app", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view" },
+  { href: "/app/huddle", label: "Briefing du jour", icon: Sunrise, perm: "agenda.read" },
   { href: "/app/agenda", label: "Agenda", icon: CalendarDays, perm: "agenda.read" },
+  { href: "/app/booking", label: "RDV en ligne", icon: Globe, perm: "booking.manage" },
   { href: "/app/waiting-room", label: "Salle d'attente", icon: Armchair, perm: "agenda.read" },
   { href: "/app/patients", label: "Patients", icon: Users, perm: "patients.read" },
   { href: "/app/reminders", label: "Rappels & SMS", icon: BellRing, perm: "agenda.write" },

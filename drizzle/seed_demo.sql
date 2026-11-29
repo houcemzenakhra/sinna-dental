@@ -28,8 +28,9 @@ BEGIN
   DELETE FROM audit_logs WHERE clinic_id IN (SELECT id FROM clinics WHERE email = 'contact@sinna-demo.dz');
   DELETE FROM clinics WHERE email = 'contact@sinna-demo.dz';
 
-  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end, plan, paid_until, onboarded)
-  VALUES (c, 'Cabinet Dentaire Dr. Benali', '12 rue Didouche Mourad', 'Alger', '023 45 67 89', 'contact@sinna-demo.dz', '000216099999999', '08:30', '17:30', 'cabinet', now() + interval '1 year', true);
+  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end, plan, paid_until, onboarded, booking_slug, booking_enabled, ai_enabled, booking_message)
+  VALUES (c, 'Cabinet Dentaire Dr. Benali', '12 rue Didouche Mourad', 'Alger', '023 45 67 89', 'contact@sinna-demo.dz', '000216099999999', '08:30', '17:30', 'cabinet', now() + interval '1 year', true,
+    'demo', true, true, 'Le cabinet vous rappelle dans la journée pour confirmer votre rendez-vous.');
 
   INSERT INTO users (id, clinic_id, name, email, password_hash, role, color, is_demo, commission_pct) VALUES
     (u_owner, c, 'Dr. Samir Benali', 'titulaire@sinna.dz', pw, 'owner', '#e53a22', true, 0),
