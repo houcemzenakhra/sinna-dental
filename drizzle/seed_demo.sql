@@ -215,6 +215,52 @@ BEGIN
   END LOOP;
 
   INSERT INTO audit_logs (clinic_id, user_id, action, details) VALUES (c, u_owner, 'demo.seeded', 'Données de démonstration générées');
+  -- Advanced features: intake forms, online requests, waitlist, payment plans, perio exams, clinical notes
+  FOR a IN SELECT DISTINCT ON (ap.patient_id) ap.patient_id, pt.first_name, pt.last_name FROM appointments ap JOIN patients pt ON pt.id = ap.patient_id
+           WHERE ap.clinic_id = c AND ap.starts_at >= now() - interval '1 day' AND ap.starts_at < now() + interval '3 days' LOOP
+    IF random() < 0.55 THEN
+      INSERT INTO intake_forms (clinic_id, patient_id, token_hash, lang, status, answers, signed_name, submitted_at, expires_at, created_by, created_at)
+      VALUES (c, a.patient_id, md5(random()::text || a.patient_id::text), 'fr', 'submitted',
+        jsonb_build_object('diabetes', random() < 0.2, 'hypertension', random() < 0.2, 'anticoagulant', random() < 0.1, 'smoker', random() < 0.3, 'allergyPenicillin', random() < 0.1),
+        a.last_name || ' ' || a.first_name, now() - interval '2 days', now() + interval '5 days', u_ast, now() - interval '3 days');
+    END IF;
+  END LOOP;
+
+  INSERT INTO booking_requests (clinic_id, kind, source, first_name, last_name, phone, reason, starts_at, flexibility, status, created_at) VALUES
+    (c, 'booking', 'online', 'Imane', 'KACI', '0551203040', 'Détartrage', date_trunc('hour', now() + interval '2 days') + interval '1 hour', NULL, 'new', now() - interval '3 hours'),
+    (c, 'booking', 'online', 'Walid', 'BOUDIAF', '0662334455', 'Douleur molaire', date_trunc('hour', now() + interval '1 day') + interval '2 hours', NULL, 'new', now() - interval '50 minutes'),
+    (c, 'booking', 'online', 'Sara', 'MEZIANI', '0770112233', 'Contrôle', date_trunc('hour', now() + interval '4 days'), NULL, 'new', now() - interval '1 day'),
+    (c, 'waitlist', 'online', 'Rachid', 'TOUATI', '0555667788', 'Couronne', NULL, 'Les matins', 'new', now() - interval '2 days'),
+    (c, 'waitlist', 'staff', 'Lynda', 'HAMIDI', '0699887766', 'Blanchiment', NULL, 'Samedi ou après 16h', 'contacted', now() - interval '4 days');
+
+  FOR a IN SELECT pl.id, pl.patient_id, pl.title, COALESCE(SUM(t.price), 0)::int AS total FROM plans pl JOIN treatments t ON t.plan_id = pl.id
+           WHERE pl.clinic_id = c AND pl.status = 'accepted' GROUP BY pl.id HAVING SUM(t.price) >= 20000 ORDER BY random() LIMIT 5 LOOP
+    INSERT INTO payment_plans (clinic_id, patient_id, treatment_plan_id, label, total, created_by, created_at)
+    VALUES (c, a.patient_id, a.id, a.title, a.total, u_owner, now() - interval '50 days') RETURNING id INTO pl;
+    FOR j IN 1..3 LOOP
+      INSERT INTO installments (clinic_id, payment_plan_id, seq, due_date, amount, paid_at)
+      VALUES (c, pl, j, (now() - interval '50 days' + (j - 1) * interval '1 month')::date,
+        CASE WHEN j < 3 THEN (a.total / 3 / 100) * 100 ELSE a.total - 2 * ((a.total / 3 / 100) * 100) END,
+        CASE WHEN j = 1 THEN now() - interval '50 days' WHEN j = 2 AND random() < 0.4 THEN now() - interval '18 days' END);
+    END LOOP;
+  END LOOP;
+
+  FOR a IN SELECT id FROM patients WHERE clinic_id = c ORDER BY random() LIMIT 4 LOOP
+    FOR j IN 0..1 LOOP
+      INSERT INTO perio_charts (clinic_id, patient_id, dentist_id, teeth, notes, created_at)
+      SELECT c, a.id, u_dent, jsonb_object_agg(tt::text, jsonb_build_object(
+          'mob', CASE WHEN random() < 0.08 THEN 1 ELSE 0 END, 'missing', false,
+          'b', (SELECT jsonb_agg(jsonb_build_object('pd', GREATEST(1, 2 + floor(random() * (5 - 2 * j))::int), 'bop', random() < (0.35 - 0.2 * j), 'rec', NULL)) FROM generate_series(1, 3)),
+          'l', (SELECT jsonb_agg(jsonb_build_object('pd', GREATEST(1, 2 + floor(random() * (5 - 2 * j))::int), 'bop', random() < (0.35 - 0.2 * j), 'rec', NULL)) FROM generate_series(1, 3)))),
+        CASE WHEN j = 0 THEN 'Bilan initial · tartre abondant, hygiène à renforcer' ELSE 'Réévaluation après surfaçage · nette amélioration' END,
+        now() - ((1 - j) * 120 + 5) * interval '1 day'
+      FROM unnest(ARRAY[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28,48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38]) AS tt;
+    END LOOP;
+    INSERT INTO clinical_notes (clinic_id, patient_id, dentist_id, subjective, objective, assessment, plan, ai_drafted, created_at)
+    VALUES (c, a.id, u_dent, 'Saignements au brossage depuis plusieurs mois.', 'Poches de 4 à 6 mm en secteur 1 et 4, tartre sous-gingival, BOP 32 %.',
+      'Parodontite généralisée, à confirmer au bilan radiographique.', 'Détartrage-surfaçage en 2 séances, enseignement de l''hygiène, réévaluation à 3 mois.', true, now() - interval '125 days');
+  END LOOP;
+
   RETURN c::text;
 END
 $fn$;
