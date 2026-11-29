@@ -74,5 +74,22 @@ if (step("intake")) {
   await p.getByText("Anticoagulant / antiagrégant").first().waitFor({ timeout: 15000 }); ok(true, "red flags shown in dossier");
 }
 
+if (step("perio")) {
+  if (!patientUrl) { await login("dentiste@sinna.dz"); await p.goto(base + "/app/patients"); await p.locator("a[href^='/app/patients/']").filter({ hasNotText: /Nouveau|Importer/ }).first().click(); await p.waitForURL(/[0-9a-f-]{36}/); patientUrl = p.url(); }
+  else { await login("dentiste@sinna.dz"); await p.goto(patientUrl); }
+  await p.getByRole("button", { name: "Parodontologie" }).click();
+  const nb = p.getByRole("button", { name: "Nouveau bilan" });
+  if (await nb.isVisible()) await nb.click();
+  await p.locator("button[title^='18 vestibulaire site 1']").click();
+  await p.keyboard.type("324");
+  await p.keyboard.press("b");
+  await p.keyboard.type("435");
+  ok((await p.locator("button[title^='18 palatin/lingual site 3']").textContent()).startsWith("5"), "keyboard entry fills sites in order");
+  await p.getByRole("button", { name: "Enregistrer" }).click();
+  ok((await toast()).includes("Bilan parodontal enregistré"), "perio chart saved");
+  await p.getByText("Profondeur moyenne").first().waitFor();
+  ok(await p.getByText("3.5 mm").first().isVisible(), "stats computed (mean 3.5 mm)");
+}
+
 console.log(errs.length ? `page errors: ${errs.join(" | ")}` : "no page errors");
 await b.close();
