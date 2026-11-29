@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertTriangle, Phone, MapPin, Droplet, Pencil, Archive, ArchiveRestore, Plus, Check, X, Printer, FileText,
-  Wallet, Stethoscope, CalendarDays, User, ClipboardList, Pill, ScanLine, Activity,
+  Wallet, Stethoscope, CalendarDays, User, ClipboardList, Pill, ScanLine, Activity, NotebookPen,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/rbac";
 import type { schema } from "@/lib/db/schema-types";
@@ -14,6 +14,8 @@ import { Odontogram } from "@/components/odontogram";
 import { Imaging, type AttachmentMeta } from "@/components/imaging";
 import { IntakeCard, type IntakeMeta } from "@/components/patient/intake-card";
 import { PerioPanel, type PerioRecord } from "@/components/patient/perio-chart";
+import { NotesPanel, type NoteRecord } from "@/components/patient/notes-panel";
+import { ExplainPlan } from "@/components/patient/explain-plan";
 import { PatientForm } from "../patient-form";
 import { addTreatment, createPlan, createPrescription, setArchived, setPlanStatus, setTreatmentStatus } from "../actions";
 import { addPayment } from "../../finance/actions";
@@ -33,6 +35,8 @@ type Props = {
   files: AttachmentMeta[];
   intakes: IntakeMeta[];
   perio: PerioRecord[];
+  notes: NoteRecord[];
+  aiOn: boolean;
 };
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -54,6 +58,7 @@ export function PatientView(props: Props) {
   const tabs = [
     { k: "overview", l: "Aperçu", i: User, show: true },
     { k: "chart", l: "Schéma dentaire", i: Stethoscope, show: has("clinical.read") },
+    { k: "notes", l: "Notes cliniques", i: NotebookPen, show: has("clinical.read") },
     { k: "perio", l: "Parodontologie", i: Activity, show: has("clinical.read") },
     { k: "imaging", l: "Imagerie", i: ScanLine, show: has("clinical.read") },
     { k: "care", l: "Soins & plans", i: ClipboardList, show: has("clinical.read") },
@@ -131,6 +136,7 @@ export function PatientView(props: Props) {
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
           {tab === "overview" && <Overview {...props} />}
           {tab === "chart" && <Odontogram patientId={p.id} records={props.teeth} canEdit={has("clinical.write")} />}
+          {tab === "notes" && <NotesPanel patientId={p.id} notes={props.notes} canWrite={has("clinical.write")} aiOn={props.aiOn} />}
           {tab === "perio" && <PerioPanel patientId={p.id} records={props.perio} canEdit={has("clinical.write")} />}
           {tab === "imaging" && <Imaging patientId={p.id} files={props.files} canWrite={has("imaging.write")} />}
           {tab === "care" && <Care {...props} />}
@@ -242,6 +248,7 @@ function Care({ patient: p, treatments, plans, acts, perms }: Props) {
                   <p className="mt-1 text-right text-[11px] font-semibold text-ink-500">{pct} % réalisé</p>
                 </div>
                 <a href={`/print/quote/${pl.id}`} target="_blank" className="btn-ghost h-8 text-xs"><Printer className="h-3.5 w-3.5" /> Devis</a>
+                {items.length > 0 && <ExplainPlan planId={pl.id} phone={p.phone} preferredLang={p.preferredLang} />}
                 {canWrite && pl.status === "proposed" && (
                   <>
                     <button disabled={pending} onClick={() => exec(() => setPlanStatus(pl.id, "accepted"))} className="btn h-8 bg-brand-100 text-xs text-brand-800">Accepté</button>

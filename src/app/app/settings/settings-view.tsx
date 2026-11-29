@@ -8,6 +8,7 @@ import { ROLE_LABEL, ROLE_STYLE } from "@/lib/auth/rbac";
 import { cn, formatDA, fmtDateTime, initials } from "@/lib/utils";
 import type { schema } from "@/lib/db/schema-types";
 import { createUser, forceLogout, resetUserPassword, resetUserTotp, setUserCommission, saveAct, setUserActive, setUserRole, toggleAct, updateClinic } from "./actions";
+import { setAiEnabled } from "../patients/notes-actions";
 
 type Role = keyof typeof ROLE_LABEL;
 
@@ -165,6 +166,26 @@ export function ActsEditor({ acts }: { acts: schema["acts"][] }) {
           </form>
         )}
       </Modal>
+    </div>
+  );
+}
+
+export function AiSettings({ enabled, configured, model }: { enabled: boolean; configured: boolean; model: string }) {
+  const { exec, pending } = useServerAction();
+  return (
+    <div className="glass-strong max-w-3xl space-y-3 p-6">
+      <label className="flex items-start justify-between gap-4">
+        <span>
+          <span className="block font-bold text-ink-950">Assistant IA (notes cliniques et explications patient)</span>
+          <span className="mt-1 block text-sm text-ink-500">
+            Transforme une dictée en note SOAP et rédige l&apos;explication d&apos;un plan de traitement en français ou en arabe.
+            Les noms, téléphones et dates de naissance sont retirés avant l&apos;envoi ; chaque texte reste un brouillon que le praticien relit.
+            Aucun diagnostic automatique.
+          </span>
+          <span className="mt-2 block text-xs text-ink-400">{configured ? `Modèle : ${model} via Vercel AI Gateway` : "Aucune clé AI Gateway sur ce serveur : sans clé, les fonctions marchent en mode simple (tri par mots-clés, modèle de texte)."}</span>
+        </span>
+        <input type="checkbox" checked={enabled} disabled={pending} onChange={(e) => exec(() => setAiEnabled(e.target.checked))} className="mt-1 h-5 w-5 shrink-0 accent-brand-600" />
+      </label>
     </div>
   );
 }

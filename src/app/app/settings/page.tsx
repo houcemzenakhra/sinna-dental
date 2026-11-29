@@ -4,7 +4,9 @@ import { requirePage } from "@/lib/auth/session";
 import { can, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS } from "@/lib/auth/rbac";
 import { db, schema as s } from "@/lib/db";
 import { cn, fmtDateTime } from "@/lib/utils";
-import { ActsEditor, ClinicForm, UsersPanel } from "./settings-view";
+import { ActsEditor, AiSettings, ClinicForm, UsersPanel } from "./settings-view";
+import { AI_MODEL, aiAvailable } from "@/lib/ai";
+import { headers } from "next/headers";
 import { Check, Minus } from "lucide-react";
 import { FadeIn } from "@/components/ui";
 
@@ -43,7 +45,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
 async function ClinicTab({ clinicId }: { clinicId: string }) {
   const [c] = await db.select().from(s.clinics).where(eq(s.clinics.id, clinicId));
-  return <div className="glass-strong max-w-3xl p-6"><ClinicForm clinic={c} /></div>;
+  const oidc = (await headers()).get("x-vercel-oidc-token");
+  return (
+    <div className="space-y-6">
+      <div className="glass-strong max-w-3xl p-6"><ClinicForm clinic={c} /></div>
+      <AiSettings enabled={c.aiEnabled} configured={aiAvailable(oidc)} model={AI_MODEL} />
+    </div>
+  );
 }
 
 async function UsersTab({ clinicId, meId }: { clinicId: string; meId: string }) {

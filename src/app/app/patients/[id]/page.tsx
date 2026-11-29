@@ -23,7 +23,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
 
   const medicalRead = can(u.role, "medical.read");
-  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio] = await Promise.all([
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio, notes, [clinic]] = await Promise.all([
     clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
     clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
     clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
@@ -40,6 +40,10 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
       .from(s.intakeForms).where(scope(s.intakeForms)).orderBy(desc(s.intakeForms.createdAt)).limit(10) : [],
     clinical ? db.select({ id: s.perioCharts.id, createdAt: s.perioCharts.createdAt, teeth: s.perioCharts.teeth, notes: s.perioCharts.notes, dentist: s.users.name })
       .from(s.perioCharts).leftJoin(s.users, eq(s.users.id, s.perioCharts.dentistId)).where(scope(s.perioCharts)).orderBy(desc(s.perioCharts.createdAt)).limit(12) : [],
+    clinical ? db.select({ id: s.clinicalNotes.id, createdAt: s.clinicalNotes.createdAt, dentist: s.users.name, subjective: s.clinicalNotes.subjective,
+      objective: s.clinicalNotes.objective, assessment: s.clinicalNotes.assessment, plan: s.clinicalNotes.plan, aiDrafted: s.clinicalNotes.aiDrafted })
+      .from(s.clinicalNotes).leftJoin(s.users, eq(s.users.id, s.clinicalNotes.dentistId)).where(scope(s.clinicalNotes)).orderBy(desc(s.clinicalNotes.createdAt)).limit(30) : [],
+    db.select({ aiEnabled: s.clinics.aiEnabled }).from(s.clinics).where(eq(s.clinics.id, u.clinicId)),
   ]);
 
   // Reading a medical record is itself an auditable event.
@@ -63,6 +67,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         acts={acts}
         balance={bal?.get(p.id) ?? null}
         files={files.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }))}
+        notes={notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() }))}
+        aiOn={clinic.aiEnabled && can(u.role, "ai.use")}
         perio={perio.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))}
         intakes={intakes.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), submittedAt: f.submittedAt?.toISOString() ?? null, expiresAt: f.expiresAt.toISOString() }))}
       />

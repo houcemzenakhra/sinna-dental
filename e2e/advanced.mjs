@@ -43,7 +43,7 @@ if (step("booking")) {
   await p.getByText(`WAIT${stamp}`).first().waitFor({ timeout: 15000 }); ok(true, "waitlist visible to staff");
 }
 
-let patientUrl;
+let patientUrl = process.env.PATIENT;
 if (step("intake")) {
   await login("titulaire@sinna.dz");
   await p.goto(base + "/app/patients");
@@ -89,6 +89,27 @@ if (step("perio")) {
   ok((await toast()).includes("Bilan parodontal enregistré"), "perio chart saved");
   await p.getByText("Profondeur moyenne").first().waitFor();
   ok(await p.getByText("3.5 mm").first().isVisible(), "stats computed (mean 3.5 mm)");
+}
+
+if (step("notes")) {
+  await login("dentiste@sinna.dz");
+  await p.goto(patientUrl ?? base + "/app/patients");
+  if (!patientUrl) { await p.locator("a[href^='/app/patients/']").filter({ hasNotText: /Nouveau|Importer/ }).first().click(); await p.waitForURL(/[0-9a-f-]{36}/); patientUrl = p.url(); }
+  await p.getByRole("button", { name: "Notes cliniques" }).click();
+  await p.locator("textarea").first().fill("Douleur au froid sur 36 depuis 3 jours. On note une carie distale profonde, test au froid positif. Diagnostic : pulpite réversible. Plan : obturation composite.");
+  await p.getByRole("button", { name: "Structurer en SOAP" }).click();
+  await toast();
+  ok((await p.locator("textarea").nth(3).inputValue()).includes("pulpite"), "dictation structured into SOAP");
+  await p.getByRole("button", { name: "Enregistrer la note" }).click();
+  await p.getByText("Note clinique enregistrée").first().waitFor({ timeout: 20000 }); ok(true, "clinical note saved");
+  await p.getByRole("button", { name: "Soins & plans" }).click();
+  const ex = p.getByRole("button", { name: "Expliquer au patient" }).first();
+  if (await ex.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+    await ex.click();
+    await p.locator("[role=dialog] textarea, .fixed textarea").first().waitFor({ timeout: 30000 });
+    ok((await p.locator(".fixed textarea").first().inputValue()).length > 20, "patient explanation drafted");
+    await p.keyboard.press("Escape");
+  } else console.log("skip explain (no plan on this patient)");
 }
 
 console.log(errs.length ? `page errors: ${errs.join(" | ")}` : "no page errors");
