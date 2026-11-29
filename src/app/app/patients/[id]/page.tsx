@@ -22,7 +22,8 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   const scope = (t: { clinicId: AnyPgColumn; patientId: AnyPgColumn }) =>
     and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
 
-  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files] = await Promise.all([
+  const medicalRead = can(u.role, "medical.read");
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes] = await Promise.all([
     clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
     clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
     clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
@@ -34,6 +35,9 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     clinical ? db.select({ id: s.attachments.id, kind: s.attachments.kind, tooth: s.attachments.tooth, filename: s.attachments.filename, mime: s.attachments.mime,
       size: s.attachments.size, note: s.attachments.note, createdAt: s.attachments.createdAt })
       .from(s.attachments).where(scope(s.attachments)).orderBy(desc(s.attachments.createdAt)) : [],
+    medicalRead ? db.select({ id: s.intakeForms.id, status: s.intakeForms.status, lang: s.intakeForms.lang, createdAt: s.intakeForms.createdAt, submittedAt: s.intakeForms.submittedAt,
+      expiresAt: s.intakeForms.expiresAt, signedName: s.intakeForms.signedName, answers: s.intakeForms.answers, signature: s.intakeForms.signature })
+      .from(s.intakeForms).where(scope(s.intakeForms)).orderBy(desc(s.intakeForms.createdAt)).limit(10) : [],
   ]);
 
   // Reading a medical record is itself an auditable event.
@@ -57,6 +61,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         acts={acts}
         balance={bal?.get(p.id) ?? null}
         files={files.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }))}
+        intakes={intakes.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), submittedAt: f.submittedAt?.toISOString() ?? null, expiresAt: f.expiresAt.toISOString() }))}
       />
     </div>
   );

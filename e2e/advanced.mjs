@@ -43,5 +43,36 @@ if (step("booking")) {
   await p.getByText(`WAIT${stamp}`).first().waitFor({ timeout: 15000 }); ok(true, "waitlist visible to staff");
 }
 
+let patientUrl;
+if (step("intake")) {
+  await login("titulaire@sinna.dz");
+  await p.goto(base + "/app/patients");
+  await p.locator("a[href^='/app/patients/']").filter({ hasNotText: /Nouveau|Importer/ }).first().click();
+  await p.waitForURL(/\/app\/patients\/[0-9a-f-]{36}/); patientUrl = p.url();
+  await p.getByRole("button", { name: "Envoyer le questionnaire" }).click();
+  const url = (await p.locator("p.font-mono").first().textContent()).trim();
+  ok(url.includes("/intake/"), "intake link generated");
+  const pub = await b.newContext({ viewport: { width: 400, height: 860 }, hasTouch: false });
+  const q = await pub.newPage();
+  await q.goto(url.replace(/^https?:\/\/[^/]+/, base));
+  await q.getByRole("radio", { name: "Oui" }).first().waitFor();
+  const radios = q.locator("[role=radiogroup]");
+  await radios.nth(0).getByRole("radio", { name: "Oui" }).click(); // diabetes
+  await radios.nth(9).getByRole("radio", { name: "Oui" }).click(); // anticoagulant
+  await q.fill("#medications", "Kardégic 75");
+  await q.check("input[type=checkbox]");
+  const box = await q.locator("canvas").boundingBox();
+  await q.mouse.move(box.x + 30, box.y + 60); await q.mouse.down();
+  for (let i = 1; i < 12; i++) await q.mouse.move(box.x + 30 + i * 20, box.y + 60 + (i % 2 ? 30 : -20));
+  await q.mouse.up();
+  await q.fill("#signedName", "Patient Test");
+  await q.click("form button.btn-primary");
+  await q.getByText("Merci !").waitFor({ timeout: 20000 }); ok(true, "patient filled and signed on phone");
+  await q.reload(); await q.getByText("expiré").first().waitFor(); ok(true, "link is single-use");
+  await pub.close();
+  await p.reload();
+  await p.getByText("Anticoagulant / antiagrégant").first().waitFor({ timeout: 15000 }); ok(true, "red flags shown in dossier");
+}
+
 console.log(errs.length ? `page errors: ${errs.join(" | ")}` : "no page errors");
 await b.close();

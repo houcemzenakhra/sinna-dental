@@ -12,6 +12,7 @@ import { PAY_METHOD_LABEL, STATUS_LABEL, STATUS_STYLE, age, cn, formatDA, fmtDat
 import { Modal, useServerAction, AnimatedNumber } from "@/components/ui";
 import { Odontogram } from "@/components/odontogram";
 import { Imaging, type AttachmentMeta } from "@/components/imaging";
+import { IntakeCard, type IntakeMeta } from "@/components/patient/intake-card";
 import { PatientForm } from "../patient-form";
 import { addTreatment, createPlan, createPrescription, setArchived, setPlanStatus, setTreatmentStatus } from "../actions";
 import { addPayment } from "../../finance/actions";
@@ -29,6 +30,7 @@ type Props = {
   acts: schema["acts"][];
   balance: { billed: number; paid: number; due: number } | null;
   files: AttachmentMeta[];
+  intakes: IntakeMeta[];
 };
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -140,7 +142,7 @@ export function PatientView(props: Props) {
   );
 }
 
-function Overview({ patient: p, appointments, treatments, perms }: Props) {
+function Overview({ patient: p, appointments, treatments, perms, intakes }: Props) {
   const upcoming = appointments.filter((a) => new Date(a.startsAt) >= new Date() && a.status !== "cancelled");
   const past = appointments.filter((a) => new Date(a.startsAt) < new Date()).reverse().slice(0, 5);
   const lastDone = treatments.filter((t) => t.status === "done").slice(0, 5);
@@ -191,6 +193,9 @@ function Overview({ patient: p, appointments, treatments, perms }: Props) {
             ))}
           </ul>
         </div>
+      )}
+      {perms.includes("medical.read") && (
+        <IntakeCard patientId={p.id} firstName={p.firstName} phone={p.phone} preferredLang={p.preferredLang} forms={intakes} canSend={perms.includes("patients.write")} />
       )}
     </div>
   );
