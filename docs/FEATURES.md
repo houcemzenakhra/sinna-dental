@@ -27,6 +27,11 @@ Four roles. The permission matrix (`src/lib/auth/rbac.ts`) is checked on the ser
 | Stock: read / manage | ✓ | read | ✓ | read |
 | Reports & revenue | ✓ | – | – | ✓ |
 | Rétrocessions | all | own only | – | all |
+| Online booking inbox & waitlist | ✓ | ✓ | ✓ | – |
+| Morning huddle | ✓ | ✓ | ✓ | – |
+| Perio chart & clinical notes: write | ✓ | ✓ | – | – |
+| AI assistant (if the clinic enables it) | ✓ | ✓ | – | – |
+| Payment plans | ✓ | ✓ | ✓ | ✓ |
 | Settings, users, audit log, billing | ✓ | – | – | – |
 
 Every query is filtered by the user's clinic, so one clinic can never see another's data.
@@ -58,6 +63,79 @@ Every query is filtered by the user's clinic, so one clinic can never see anothe
 ## Dashboard
 
 Greeting, today's appointments (done, waiting, in chair), cash received today and this month, unpaid balances, new patients this month, revenue chart, next appointments, low-stock and late-lab alerts. Financial tiles only appear for roles with finance access.
+
+## Morning huddle (`/app/huddle`)
+
+A five-minute briefing before the first patient, built for the "huddle" practice that US practice-analytics tools popularised. For each of today's appointments it shows the time, practitioner and status, plus:
+
+- **Medical alerts** (allergies, conditions, current medication) for roles with `medical.read`.
+- **Questionnaire status:** signed, sent but not filled, or missing.
+- **Accepted treatment still to do**, with its value (roles with `clinical.read`).
+- **Outstanding balance and overdue installments** (roles with `finance.read`).
+- "New patient" and "last visit" tags.
+
+Below the list:
+
+- **Accepted treatment not yet scheduled:** patients with accepted plans and no future appointment, sorted by value, with a one-tap WhatsApp nudge.
+- **Case acceptance over 90 days**, by count and by value, with a tip to re-send plans that are still waiting.
+- **Overdue installments** with a polite WhatsApp reminder.
+- Top KPIs: appointments today, plus production and collections for the previous working day (on Saturday that means Thursday).
+
+Accountants don't have agenda access, so they can't open the huddle.
+
+## Online booking and waitlist (`/book/[slug]`, `/app/booking`)
+
+**Public page.** The clinic turns it on in *RDV en ligne → Page publique* and picks a short address (`/book/dr-benali`), a slot length and a message for patients.
+
+- Patients see the next 12 working days (Saturday to Thursday, lunch excluded) and free start times only. They never see other patients' names.
+- A slot counts as free while fewer appointments overlap it than the clinic has active dentists. Unconfirmed online requests also hold their slot.
+- The page is bilingual (FR/AR, right-to-left for Arabic) and asks for a valid Algerian mobile.
+- Abuse protection: a honeypot field, and a limit of 3 requests per day per salted IP hash or phone number. The slot is checked again on the server.
+
+**ASAP waitlist.** Patients can join it from the page, or reception can add them by hand.
+
+**Staff inbox** (permission `booking.manage`: owner, dentist, assistant):
+
+- "Confirmer" creates the appointment. It picks the first free practitioner and chair, finds the patient file by phone number or creates a new one, and logs the action.
+- "Refuser" and "Contacté" mark the request.
+- The waitlist shows cancelled slots in the next 7 days, so a slot can be offered to the first person in line in two taps.
+
+## Digital medical questionnaire (`/intake/[token]`)
+
+From the patient's file, "Envoyer le questionnaire" creates a single-use link, valid for 7 days and stored only as a SHA-256 hash. It is shown as a QR code for the waiting room and can be sent on WhatsApp in the patient's preferred language.
+
+- **The form:** the patient answers yes/no medical questions and free-text fields, gives consent under law 18-07, signs with a finger on a canvas, and types their name. It works in FR and AR.
+- **On submit:** the form is claimed atomically, so a double tap can't submit twice. The answers are merged into the file's allergies, conditions, medication and notes, without duplicates and always in French. Consent is time-stamped.
+- **In the file:** the signed form can be viewed and printed. Red flags (anticoagulants, bleeding disorders, heart disease, pregnancy, penicillin or anaesthetic allergy, bisphosphonates, diabetes) are highlighted.
+
+## Periodontal chart (Parodontologie tab)
+
+The chart records 6 sites per tooth (3 buccal and 3 palatal/lingual) for 32 teeth, covering pocket depth, bleeding on probing, recession, mobility and missing teeth.
+
+- **Keyboard entry, Florida-probe style:** digits fill the current site and move on (buccal, then lingual, then the next tooth, skipping missing teeth). `B` toggles bleeding; right-click also toggles bleeding.
+- **Voice dictation in French** through the browser's Web Speech API, for example « dent 16, 3 2 4, saignement, palatin 2 2 3, mobilité 1, dent 17 absente ». Sinna only receives the recognised text.
+- **Indices:** mean depth, sites ≥ 4 mm and ≥ 6 mm, and BOP %. Any exam can be compared with an earlier one: per-site dots show improvement or worsening, and the KPIs show the change.
+- Input is sanitised on the server. Saving needs `clinical.write`.
+
+## AI clinical notes and patient explanations
+
+- **Notes cliniques tab:** dictate or type the consultation, then click "Structurer en SOAP". The draft fills Subjective, Objective, Assessment and Plan for the dentist to edit and save. Notes drafted with AI are labelled.
+- **"Expliquer au patient"** on a treatment plan writes a plain-language explanation in French or Arabic from the plan's own acts and prices, ready to print or send on WhatsApp.
+- **Safety:**
+  - Names, phone numbers, e-mails and dates of birth are removed before the text leaves the server.
+  - The prompts forbid adding anything that isn't in the input. Everything is a draft and there is no diagnosis.
+  - Usage is capped at 150 calls per clinic per day and audited (`ai.*`).
+- **Provider:** Vercel AI Gateway, model `anthropic/claude-haiku-5.5` by default (override with `AI_MODEL`). Authentication uses the deployment's OIDC token on Vercel, or `AI_GATEWAY_API_KEY` elsewhere.
+- **Turning it on:** the owner enables it in *Paramètres → Cabinet*; it is off by default for new clinics. Without a key, or when it is switched off, Sinna falls back to a keyword-based SOAP split and a standard explanation template.
+
+## Payment plans (échéancier)
+
+In the patient's Paiements tab, "Nouvel échéancier" splits an amount into an optional same-day deposit plus 1 to 36 installments, spaced every 1, 2 or 3 months.
+
+- **The split:** amounts are rounded to 100 DA and the remainder goes on the last installment, so the schedule always adds up to the total. Month ends are clamped (for example 31 January to 28/29 February). A preview is shown before saving.
+- **Cashing an installment** creates a numbered receipt (numbering is serialised per clinic). When the last installment is paid, the plan closes on its own. A cancelled plan keeps the payments already received.
+- **Statuses:** paid, due (within 7 days), overdue and upcoming. Overdue amounts appear in the huddle.
+- **Printable schedule** in FR/AR with signature lines: `/print/schedule/[id]`.
 
 ## Agenda and waiting room
 
