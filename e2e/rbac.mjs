@@ -1,7 +1,7 @@
 // Checks the page-level access matrix for every role against the expected one; exits 1 on any difference.
 import { chromium } from "playwright-core";
 const base = process.env.BASE ?? "http://localhost:3000";
-const pages = ["/app", "/app/agenda", "/app/patients", "/app/patients/new", "/app/patients/import", "/app/reminders", "/app/finance",
+const pages = ["/app", "/app/agenda", "/app/huddle", "/app/booking", "/app/patients", "/app/patients/new", "/app/patients/import", "/app/reminders", "/app/finance",
   "/app/lab", "/app/inventory", "/app/reports", "/app/retro", "/app/settings", "/app/billing", "/app/account"];
 const deny = {
   "titulaire@sinna.dz": [],
