@@ -23,8 +23,8 @@ export const DOC_T = {
 } as const;
 
 export const PAY_METHOD_T: Record<DocLang, Record<string, string>> = {
-  fr: { cash: "Espèces", card: "Carte CIB/Edahabia", ccp: "Virement CCP", baridimob: "BaridiMob", cheque: "Chèque", transfer: "Virement bancaire" },
-  ar: { cash: "نقدا", card: "بطاقة CIB/الذهبية", ccp: "تحويل CCP", baridimob: "بريدي موب", cheque: "صك", transfer: "تحويل بنكي" },
+  fr: { cash: "Espèces", card: "Carte CIB/Edahabia", ccp: "Virement CCP", baridimob: "BaridiMob", cheque: "Chèque", transfer: "Virement bancaire", convention: "Prise en charge (convention)" },
+  ar: { cash: "نقدا", card: "بطاقة CIB/الذهبية", ccp: "تحويل CCP", baridimob: "بريدي موب", cheque: "صك", transfer: "تحويل بنكي", convention: "تكفل (اتفاقية)" },
 };
 
 export const pickLang = (q: string | undefined, preferred: string | null | undefined): DocLang =>

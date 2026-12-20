@@ -1,5 +1,7 @@
 "use client";
 
+import { RiskPanel } from "@/components/risk";
+import type { Risk } from "@/lib/noshow";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +14,7 @@ import { createAppointment, findPatients, moveAppointment, setAppointmentStatus 
 type Appt = {
   id: string; startsAt: string; endsAt: string; type: string; status: string; chair: number; notes: string | null;
   dentistId: string | null; patientId: string; first: string; last: string; phone: string | null;
+  risk?: Risk | null;
 };
 type Dentist = { id: string; name: string; color: string };
 
@@ -144,6 +147,7 @@ export function AgendaView({ weekStart, today, appts, dentists, canWrite, openNe
                         background: `linear-gradient(135deg, ${(dent?.color ?? "#0fa394")}14, white 70%)`,
                       }}
                     >
+                      {a.risk && a.risk.level !== "low" && <span title={`Risque d'absence ${a.risk.score}%`} className={cn("absolute right-1 top-1 h-2 w-2 rounded-full ring-2 ring-white", a.risk.level === "high" ? "bg-coral-500" : "bg-amber-400")} />}
                       <p className="truncate text-[11px] font-bold leading-tight text-ink-900">{a.last} {a.first[0]}.</p>
                       <p className="truncate text-[10px] leading-tight text-ink-500">{hhmm(s)} · {a.type}</p>
                     </motion.button>
@@ -174,6 +178,7 @@ export function AgendaView({ weekStart, today, appts, dentists, canWrite, openNe
               <div className="rounded-xl bg-ink-50 p-3"><p className="text-xs text-ink-500">Quand</p><p className="font-semibold">{new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Algiers" }).format(new Date(sel.startsAt))}</p></div>
               <div className="rounded-xl bg-ink-50 p-3"><p className="text-xs text-ink-500">Motif</p><p className="font-semibold">{sel.type} · F{sel.chair}</p></div>
             </div>
+            <RiskPanel apptId={sel.id} risk={sel.risk} status={sel.status} canWrite={canWrite} />
             {sel.notes && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{sel.notes}</p>}
             <div>
               <p className="label">Statut</p>

@@ -22,6 +22,41 @@
       "when": 1795925646688,
       "tag": "0002_advanced_features",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796528128430,
+      "tag": "0003_noshow_risk",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796528332084,
+      "tag": "0004_sterilization",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796528657715,
+      "tag": "0005_whatsapp_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796528981149,
+      "tag": "0006_patient_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796529375829,
+      "tag": "0007_conventions",
+      "breakpoints": true
     }
   ]
 }

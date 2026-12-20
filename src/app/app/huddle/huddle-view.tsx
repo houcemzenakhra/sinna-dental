@@ -6,11 +6,13 @@ import { Sunrise, AlertTriangle, Wallet, ClipboardList, ClipboardCheck, Calendar
 import { AnimatedNumber, FadeIn, Stagger, StaggerItem } from "@/components/ui";
 import { cn, formatDA, fmtDate, fmtTime, STATUS_LABEL, STATUS_STYLE } from "@/lib/utils";
 import { waLink } from "@/lib/reminder-text";
+import { RiskBadge } from "@/components/risk";
+import type { Risk } from "@/lib/noshow";
 
 type Row = {
   apptId: string; startsAt: string; type: string; status: string; dentist: string | null; color: string | null;
   patientId: string; name: string; firstName: string; phone: string | null; alerts: string[];
-  due: number | null; overdue: number | null; pendingValue: number | null; pendingCount: number | null; intake: string | null; lastVisit: string | null;
+  due: number | null; overdue: number | null; pendingValue: number | null; pendingCount: number | null; intake: string | null; lastVisit: string | null; risk: Risk | null;
 };
 
 export function HuddleView(p: {
@@ -90,6 +92,7 @@ export function HuddleView(p: {
                     <span className="text-sm text-ink-500">· {r.type}</span>
                     <span className={cn("chip", STATUS_STYLE[r.status])}>{STATUS_LABEL[r.status]}</span>
                     {!r.lastVisit && <span className="chip bg-mint-100 text-brand-800">Nouveau patient</span>}
+                    <RiskBadge risk={r.risk} />
                   </div>
                   {r.alerts.length > 0 && (
                     <p className="flex items-start gap-1.5 text-sm text-coral-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{r.alerts.join(" · ")}</p>

@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { can, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS } from "@/lib/auth/rbac";
 import { db, schema as s } from "@/lib/db";
 import { cn, fmtDateTime } from "@/lib/utils";
-import { ActsEditor, AiSettings, ClinicForm, UsersPanel } from "./settings-view";
+import { ActsEditor, AiSettings, ClinicForm, PaymentSettings, UsersPanel } from "./settings-view";
 import { AI_MODEL, aiAvailable } from "@/lib/ai";
 import { headers } from "next/headers";
 import { Check, Minus } from "lucide-react";
@@ -45,11 +45,23 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
 async function ClinicTab({ clinicId }: { clinicId: string }) {
   const [c] = await db.select().from(s.clinics).where(eq(s.clinics.id, clinicId));
-  const oidc = (await headers()).get("x-vercel-oidc-token");
+  const h = await headers();
+  const oidc = h.get("x-vercel-oidc-token");
+  const origin = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   return (
     <div className="space-y-6">
       <div className="glass-strong max-w-3xl p-6"><ClinicForm clinic={c} /></div>
       <AiSettings enabled={c.aiEnabled} configured={aiAvailable(oidc)} model={AI_MODEL} />
+      <div className="glass-strong max-w-3xl space-y-3 p-6">
+        <p className="font-bold text-ink-950">Exporter les données du cabinet</p>
+        <p className="text-sm text-ink-500">Fichiers CSV lisibles dans Excel. Vos données vous appartiennent : chaque export est tracé dans le journal d&apos;audit.</p>
+        <div className="flex flex-wrap gap-2">
+          {[["patients", "Patients"], ["treatments", "Soins"], ["payments", "Paiements"]].map(([k, l]) => (
+            <a key={k} href={`/api/export/${k}`} className="btn-outline h-9">{l} (CSV)</a>
+          ))}
+        </div>
+      </div>
+      <PaymentSettings hasKey={!!c.chargilyKeyEnc} mode={c.chargilyMode === "live" ? "live" : "test"} origin={origin} clinicId={clinicId} />
     </div>
   );
 }

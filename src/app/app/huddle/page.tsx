@@ -3,6 +3,7 @@ import { can } from "@/lib/auth/rbac";
 import { db, schema as s } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { caseAcceptance, overdueInstallments, pendingBookings, todaysPatients, unscheduledTreatment, yesterdayNumbers } from "@/lib/huddle";
+import { risksFor } from "@/lib/noshow-db";
 import { HuddleView } from "./huddle-view";
 
 export const metadata = { title: "Briefing du jour" };
@@ -19,6 +20,8 @@ export default async function HuddlePage() {
     fin ? overdueInstallments(u.clinicId) : [],
     book ? pendingBookings(u.clinicId) : null,
   ]);
+  const risks = await risksFor(u.clinicId, today.map((r) => ({ id: r.appt_id, patientId: r.patient_id, startsAt: new Date(r.starts_at), createdAt: new Date(r.created_at),
+    status: r.status, confirmRequestedAt: r.confirm_requested_at ? new Date(r.confirm_requested_at) : null })));
   return (
     <HuddleView
       userName={u.name.split(" ").slice(-1)[0]}
@@ -29,7 +32,7 @@ export default async function HuddlePage() {
         alerts: med ? [r.allergies && `Allergies : ${r.allergies}`, r.conditions, r.medications && `Traitement : ${r.medications}`].filter(Boolean) as string[] : [],
         due: fin ? Math.max(0, r.billed - r.paid) : null, overdue: fin ? r.overdue : null,
         pendingValue: clin ? r.pending_value : null, pendingCount: clin ? r.pending_count : null,
-        intake: med ? r.intake : "hidden", lastVisit: r.last_visit ? new Date(r.last_visit).toISOString() : null,
+        risk: risks.get(r.appt_id) ?? null, intake: med ? r.intake : "hidden", lastVisit: r.last_visit ? new Date(r.last_visit).toISOString() : null,
       }))}
       yesterday={yesterday}
       acceptance={acceptance}

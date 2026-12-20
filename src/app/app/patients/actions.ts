@@ -1,5 +1,7 @@
 "use server";
 
+import { conventionPrice } from "@/lib/convention";
+
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/lib/db";
@@ -121,9 +123,16 @@ export async function addTreatment(input: z.input<typeof treatmentSchema>) {
       const [pl] = await db.select({ id: s.plans.id }).from(s.plans).where(and(eq(s.plans.id, d.planId), eq(s.plans.clinicId, u.clinicId), eq(s.plans.patientId, d.patientId)));
       if (!pl) throw new UserError("Plan introuvable");
     }
+    // Patients under an agreement get its tariff unless the price was changed by hand.
+    let price = d.price ?? act.price;
+    if (price === act.price) {
+      const [c] = await db.select({ discount: s.conventions.discountPct }).from(s.patients).innerJoin(s.conventions, eq(s.conventions.id, s.patients.conventionId))
+        .where(and(eq(s.patients.id, d.patientId), eq(s.conventions.active, true)));
+      if (c?.discount) price = conventionPrice(act.price, c.discount);
+    }
     await db.insert(s.treatments).values({
       clinicId: u.clinicId, patientId: d.patientId, actId: act.id, label: act.name, tooth: d.tooth,
-      price: d.price ?? act.price, status: d.status, planId: d.planId, dentistId: u.id,
+      price, status: d.status, planId: d.planId, dentistId: u.id,
       doneAt: d.status === "done" ? new Date() : null, notes: d.notes || null,
     });
     await audit({ clinicId: u.clinicId, userId: u.id, action: d.status === "done" ? "treatment.done" : "treatment.plan", entity: "patient", entityId: d.patientId, details: `${act.code} ${d.tooth ?? ""}` });

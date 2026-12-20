@@ -1,8 +1,11 @@
 "use client";
 
+import { RiskPanel } from "@/components/risk";
+import type { Risk } from "@/lib/noshow";
 import { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { BellRing, MessageCircle, RefreshCw, Send, CheckCircle2, AlertTriangle, Clock, UserRoundSearch, Settings2 } from "lucide-react";
+import { BellRing, MessageCircle, RefreshCw, Send, CheckCircle2, AlertTriangle, Clock, UserRoundSearch, Settings2, ShieldAlert } from "lucide-react";
 import { useServerAction, FadeIn } from "@/components/ui";
 import { cn, fmtDate, fmtDateTime, fmtTime } from "@/lib/utils";
 import { isMobile, waLink } from "@/lib/reminder-text";
@@ -19,15 +22,18 @@ const STATUS: Record<string, [string, string]> = {
   failed: ["Échec", "bg-coral-100 text-coral-700"],
 };
 
+type AtRisk = { id: string; startsAt: string; type: string; status: string; name: string; patientId: string; phone: string | null; requested: string | null; risk: Risk };
+
 export function RemindersView(p: {
   sms: boolean; canSettings: boolean; settings: { enabled: boolean; fr: string; ar: string };
-  defaults: { fr: string; ar: string }; upcoming: Upcoming[]; recent: Recent[]; recalls: Recall[];
+  defaults: { fr: string; ar: string }; atRisk: AtRisk[]; upcoming: Upcoming[]; recent: Recent[]; recalls: Recall[];
 }) {
-  const [tab, setTab] = useState<"tomorrow" | "recall" | "history" | "settings">("tomorrow");
+  const [tab, setTab] = useState<"risk" | "tomorrow" | "recall" | "history" | "settings">(p.atRisk.length ? "risk" : "tomorrow");
   const { exec, pending } = useServerAction();
   const todo = p.upcoming.filter((r) => r.status !== "sent").length;
-  type Tab = "tomorrow" | "recall" | "history" | "settings";
+  type Tab = "risk" | "tomorrow" | "recall" | "history" | "settings";
   const tabs: { k: Tab; l: string; i: typeof BellRing }[] = [
+    { k: "risk", l: `Risque d'absence (${p.atRisk.length})`, i: ShieldAlert },
     { k: "tomorrow", l: `Demain (${p.upcoming.length})`, i: BellRing },
     { k: "recall", l: `Relances 6 mois (${p.recalls.length})`, i: UserRoundSearch },
     { k: "history", l: "Historique", i: Clock },
@@ -69,6 +75,24 @@ export function RemindersView(p: {
           </button>
         ))}
       </div>
+
+      {tab === "risk" && (
+        <div className="space-y-3">
+          <p className="text-sm text-ink-500">Rendez-vous des 3 prochains jours les plus exposés à une absence. Une confirmation par WhatsApp la veille divise le risque ; sans réponse, proposez la place à la liste d&apos;attente.</p>
+          {p.atRisk.length === 0 && <p className="card p-10 text-center text-sm text-ink-400">Aucun rendez-vous à risque dans les 3 prochains jours.</p>}
+          {p.atRisk.map((a) => (
+            <div key={a.id} className="card grid gap-3 p-4 md:grid-cols-[220px_1fr]">
+              <div>
+                <Link href={`/app/patients/${a.patientId}`} className="font-semibold text-ink-900 hover:text-brand-700">{a.name}</Link>
+                <p className="text-sm text-ink-500">{fmtDate(a.startsAt)} · {fmtTime(a.startsAt)} · {a.type}</p>
+                {a.requested && <p className="mt-1 text-xs text-amber-700">Confirmation demandée le {fmtDateTime(a.requested)}</p>}
+                {!a.phone && <p className="mt-1 text-xs text-coral-600">Pas de numéro de téléphone</p>}
+              </div>
+              <RiskPanel apptId={a.id} risk={a.risk} status={a.status} canWrite />
+            </div>
+          ))}
+        </div>
+      )}
 
       {tab === "tomorrow" && (
         <div className="card divide-y divide-ink-100">

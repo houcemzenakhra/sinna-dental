@@ -253,3 +253,22 @@ Versioned REST API for the future mobile app and integrations: see [api.md](api.
 - `e2e/flow.mjs`: patient → chart → act → payment → appointment.
 - `e2e/pilot.mjs`: sign-up → 2FA → login with code → CSV import and re-import → imaging upload with a fake file refused.
 - GitHub Actions (`.github/workflows/ci.yml`): type check, unit tests, migrations + seed on PostgreSQL 17, production build, all e2e scripts, cron auth check, Docker image build.
+
+## Wave 3 (December 2026)
+
+- **No-show risk**: each appointment gets an explained risk score (history, lead time, Ramadan, weekday); one-click confirmation request from the agenda.
+- **Sterilisation**: autoclave cycles, indicators, QR-labelled pouches, scan at the chair to link a pouch to a patient, recall list if a cycle fails. Print labels at `/print/steri`.
+- **WhatsApp assistant**: answers in French, Arabic and darija, proposes free slots, creates booking requests and hands urgencies to the team ("Prendre la main"). Simulator available without a WhatsApp number. Webhook at `/api/whatsapp`.
+- **Patient portal**: secure link (`/p/...`) for appointments, balance, installments, prescriptions and online payment of the next installment (Chargily).
+- **Conventions**: agreed tariffs per organisation (CNAS, CASNOS, mutuals, companies), third-party share, monthly statement and claims printing (`/print/convention`, `/print/claim`).
+- Migrations `0003`–`0007` add the tables for these features.
+
+## Landing page (FR + AR) and data export
+
+- `/` in French and `/ar` in Arabic (RTL), with hreflang alternates and SoftwareApplication JSON-LD whose prices come from `src/lib/billing.ts`.
+- Sections: animated hero tour, "Made for Algeria" strip, 12 features (new ones flagged), three patient phone mockups, looping WhatsApp demo, role tabs, a day at the clinic, no-show calculator, comparison table, hygiene and security, switching in 3 steps, pricing with monthly/yearly toggle, pilot clinics programme, FAQ, final call to action, footer with legal links.
+- Floating WhatsApp button and sales link appear only when `NEXT_PUBLIC_SALES_WHATSAPP` is set (digits, international format).
+- `/legal/mentions` is a template with placeholders for the company's details.
+- Owner-only CSV export (`/api/export/patients|treatments|payments`) from Paramètres, recorded in the audit log.
+
+User guide (French, with screenshots): https://claude.ai/artifact/JvExaM9ujbiK17DxmDuawK

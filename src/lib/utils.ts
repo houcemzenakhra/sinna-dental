@@ -61,5 +61,5 @@ export const STATUS_STYLE: Record<string, string> = {
 };
 
 export const PAY_METHOD_LABEL: Record<string, string> = {
-  cash: "Espèces", card: "Carte CIB/Edahabia", ccp: "CCP", baridimob: "BaridiMob", cheque: "Chèque", transfer: "Virement",
+  cash: "Espèces", card: "Carte CIB/Edahabia", ccp: "CCP", baridimob: "BaridiMob", cheque: "Chèque", transfer: "Virement", convention: "Prise en charge (convention)",
 };

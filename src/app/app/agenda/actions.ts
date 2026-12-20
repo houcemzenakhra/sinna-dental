@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { run, UserError } from "@/lib/action";
 import { assertPatient } from "@/lib/guards";
 import { fromAlgLocal } from "@/lib/utils";
+import { CONFIRM_TEMPLATES, reminderDate, reminderTime, renderTemplate } from "@/lib/reminder-text";
 
 const apptSchema = z.object({
   patientId: z.string().uuid("Choisissez un patient"),
@@ -100,4 +101,22 @@ export async function findPatients(q: string) {
       sql`(${s.patients.firstName} || ' ' || ${s.patients.lastName}) ILIKE ${like}`,
     )))
     .limit(8);
+}
+
+/** Marks that the clinic asked the patient to confirm and returns the ready-to-send message. */
+export async function requestConfirmation(id: string) {
+  return run(async () => {
+    const u = await requirePermission("agenda.write");
+    z.string().uuid().parse(id);
+    const [r] = await db.select({ a: s.appointments, p: s.patients, c: s.clinics }).from(s.appointments)
+      .innerJoin(s.patients, eq(s.patients.id, s.appointments.patientId)).innerJoin(s.clinics, eq(s.clinics.id, s.appointments.clinicId))
+      .where(and(eq(s.appointments.id, id), eq(s.appointments.clinicId, u.clinicId)));
+    if (!r) throw new UserError("Rendez-vous introuvable");
+    if (!r.p.phone) throw new UserError("Ce patient n'a pas de numéro de téléphone");
+    await db.update(s.appointments).set({ confirmRequestedAt: new Date() }).where(eq(s.appointments.id, id));
+    const lang = r.p.preferredLang === "ar" ? "ar" : "fr";
+    const message = renderTemplate(CONFIRM_TEMPLATES[lang], { prenom: r.p.firstName, cabinet: r.c.name, date: reminderDate(r.a.startsAt, lang), heure: reminderTime(r.a.startsAt) });
+    await audit({ clinicId: u.clinicId, userId: u.id, action: "appointment.confirm_request", entity: "patient", entityId: r.p.id });
+    return { ok: true, message: "Demande de confirmation prête à envoyer", data: { phone: r.p.phone, text: message } };
+  });
 }

@@ -46,3 +46,8 @@ export function toIntl(phone: string | null | undefined) {
 export const isMobile = (phone: string | null | undefined) => /^2135|^2136|^2137/.test(toIntl(phone) ?? "");
 
 export const waLink = (phone: string, text: string) => `https://wa.me/${toIntl(phone)}?text=${encodeURIComponent(text)}`;
+
+export const CONFIRM_TEMPLATES = {
+  fr: "Bonjour {prenom}, merci de confirmer votre rendez-vous chez {cabinet} le {date} à {heure} en répondant OUI. Si vous ne pouvez pas venir, répondez NON pour libérer la place.",
+  ar: "مرحبا {prenom}، يرجى تأكيد موعدكم في {cabinet} يوم {date} على الساعة {heure} بالرد بـ نعم. إذا لم تتمكنوا من الحضور، ردوا بـ لا لنمنح المكان لمريض آخر.",
+} as const;

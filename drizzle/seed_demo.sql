@@ -20,7 +20,7 @@ DECLARE
   conds text[] := ARRAY['caries','filled','filled','crown','missing','root_canal','caries','implant','fracture','sealant'];
   surfs text[] := ARRAY['O','M','D','V','L','MO','OD','MOD'];
   methods text[] := ARRAY['cash','cash','cash','cash','card','ccp','baridimob','cheque'];
-  p uuid; pl uuid; a record; t timestamptz; i int; j int; n int; s int; d int; rno int := 0;
+  p uuid; pl uuid; cyc uuid; conv uuid; conv2 uuid; wc uuid; a record; t timestamptz; i int; j int; n int; s int; d int; rno int := 0;
   fileno int := 1000; done_total int; ty text; dur int; amt int; sex text; dent uuid; day0 timestamp; st text;
 BEGIN
   PERFORM setseed(0.42);
@@ -28,9 +28,9 @@ BEGIN
   DELETE FROM audit_logs WHERE clinic_id IN (SELECT id FROM clinics WHERE email = 'contact@sinna-demo.dz');
   DELETE FROM clinics WHERE email = 'contact@sinna-demo.dz';
 
-  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end, plan, paid_until, onboarded, booking_slug, booking_enabled, ai_enabled, booking_message)
+  INSERT INTO clinics (id, name, address, city, phone, email, nif, work_start, work_end, plan, paid_until, onboarded, booking_slug, booking_enabled, ai_enabled, assistant_enabled, booking_message)
   VALUES (c, 'Cabinet Dentaire Dr. Benali', '12 rue Didouche Mourad', 'Alger', '023 45 67 89', 'contact@sinna-demo.dz', '000216099999999', '08:30', '17:30', 'cabinet', now() + interval '1 year', true,
-    'demo', true, true, 'Le cabinet vous rappelle dans la journée pour confirmer votre rendez-vous.');
+    'demo', true, true, true, 'Le cabinet vous rappelle dans la journée pour confirmer votre rendez-vous.');
 
   INSERT INTO users (id, clinic_id, name, email, password_hash, role, color, is_demo, commission_pct) VALUES
     (u_owner, c, 'Dr. Samir Benali', 'titulaire@sinna.dz', pw, 'owner', '#e53a22', true, 0),
@@ -260,6 +260,64 @@ BEGIN
     VALUES (c, a.id, u_dent, 'Saignements au brossage depuis plusieurs mois.', 'Poches de 4 à 6 mm en secteur 1 et 4, tartre sous-gingival, BOP 32 %.',
       'Parodontite généralisée, à confirmer au bilan radiographique.', 'Détartrage-surfaçage en 2 séances, enseignement de l''hygiène, réévaluation à 3 mois.', true, now() - interval '125 days');
   END LOOP;
+
+  -- Sterilisation: three released cycles and one waiting for validation, pouches partly traced to patients.
+  FOR j IN 1..4 LOOP
+    INSERT INTO steri_cycles (clinic_id, cycle_no, sterilizer, program, status, indicator, operator_id, released_by, released_at, created_at)
+    VALUES (c, j, 'Autoclave Melag 23', CASE WHEN j % 2 = 0 THEN 'Prion 134 °C · 18 min' ELSE 'Standard 134 °C · 4 min' END,
+      CASE WHEN j = 4 THEN 'pending' ELSE 'passed' END, CASE WHEN j = 4 THEN NULL ELSE 'Virage complet, test Bowie-Dick OK' END,
+      u_ast, CASE WHEN j = 4 THEN NULL ELSE u_dent END, CASE WHEN j = 4 THEN NULL ELSE now() - (8 - 2 * j) * interval '1 day' + interval '2 hours' END,
+      now() - (8 - 2 * j) * interval '1 day') RETURNING id INTO cyc;
+    FOR i IN 1..6 LOOP
+      INSERT INTO steri_packs (clinic_id, cycle_id, code, contents, expires_on, used_at, used_patient_id, used_by)
+      SELECT c, cyc, 'C' || lpad(j::text, 4, '0') || '-' || lpad(i::text, 2, '0'),
+        (ARRAY['Kit examen','Kit soins','Kit extraction','Kit endo','Kit détartrage','Kit chirurgie'])[i],
+        (now() + interval '90 days')::date,
+        CASE WHEN j < 3 AND i <= 4 THEN now() - (6 - 2 * j) * interval '1 day' + i * interval '1 hour' END,
+        CASE WHEN j < 3 AND i <= 4 THEN (SELECT id FROM patients WHERE clinic_id = c ORDER BY file_no OFFSET (j * 7 + i) LIMIT 1) END,
+        CASE WHEN j < 3 AND i <= 4 THEN u_dent END;
+    END LOOP;
+  END LOOP;
+
+  -- WhatsApp assistant: two sample conversations (simulated, so nothing is sent).
+  INSERT INTO wa_conversations (clinic_id, phone, name, status, simulated, unread, last_message_at)
+  VALUES (c, '213551203040', 'Imane K.', 'bot', true, 0, now() - interval '40 minutes') RETURNING id INTO wc;
+  INSERT INTO wa_messages (clinic_id, conversation_id, direction, author, body, action, created_at) VALUES
+    (c, wc, 'in', 'patient', 'Bonjour, je voudrais un rendez-vous pour un détartrage svp', NULL, now() - interval '45 minutes'),
+    (c, wc, 'out', 'bot', 'Bonjour Imane ! Voici nos prochains créneaux libres : demain 10h00, demain 14h30, samedi 09h00. Lequel vous convient ?', NULL, now() - interval '44 minutes'),
+    (c, wc, 'in', 'patient', 'Samedi 9h c''est parfait', NULL, now() - interval '41 minutes'),
+    (c, wc, 'out', 'bot', 'C''est noté : samedi à 09h00 pour un détartrage. Le cabinet vous confirme très vite. À bientôt !', 'book', now() - interval '40 minutes');
+  INSERT INTO wa_conversations (clinic_id, phone, name, status, simulated, unread, last_message_at)
+  VALUES (c, '213662334455', 'Walid B.', 'human', true, 1, now() - interval '12 minutes') RETURNING id INTO wc;
+  INSERT INTO wa_messages (clinic_id, conversation_id, direction, author, body, action, created_at) VALUES
+    (c, wc, 'in', 'patient', 'Salam, 3andi wja3 kbir f darsa w khedi ntafakh', NULL, now() - interval '13 minutes'),
+    (c, wc, 'out', 'bot', 'Je suis désolé pour la douleur. Je transmets tout de suite votre message à l''équipe, qui vous rappelle en priorité.', 'handoff', now() - interval '12 minutes');
+
+  -- Conventions: an employer and a mutual, a few covered patients, one statement waiting for payment.
+  INSERT INTO conventions (clinic_id, name, kind, contact, discount_pct, coverage_pct, annual_ceiling, notes)
+  VALUES (c, 'Sonatrach · œuvres sociales', 'company', 'Service médico-social, Hydra · 023 48 00 00', 10, 80, 60000, 'Paiement à 45 jours, joindre la copie de la carte')
+  RETURNING id INTO conv;
+  INSERT INTO conventions (clinic_id, name, kind, contact, discount_pct, coverage_pct, annual_ceiling, notes)
+  VALUES (c, 'Mutuelle de l''Éducation', 'mutual', 'Agence Alger-Centre', 0, 50, NULL, NULL) RETURNING id INTO conv2;
+  UPDATE patients SET convention_id = conv, member_no = 'SH-' || (40000 + file_no)
+    WHERE id IN (SELECT id FROM patients WHERE clinic_id = c ORDER BY file_no OFFSET 2 LIMIT 6);
+  UPDATE patients SET convention_id = conv2, member_no = 'ME-' || (7000 + file_no)
+    WHERE id IN (SELECT id FROM patients WHERE clinic_id = c ORDER BY file_no OFFSET 12 LIMIT 3);
+  WITH ln AS (
+    SELECT t.id, t.done_at, t.patient_id, pt.last_name || ' ' || pt.first_name AS name, pt.member_no, ac.code, t.label, t.tooth, t.price,
+      round(t.price * 0.8)::int AS org
+    FROM treatments t JOIN patients pt ON pt.id = t.patient_id LEFT JOIN acts ac ON ac.id = t.act_id
+    WHERE pt.convention_id = conv AND t.status = 'done'
+      AND t.done_at >= date_trunc('month', now() - interval '2 months') AND t.done_at < date_trunc('month', now() - interval '1 month')
+  ), ins AS (
+    INSERT INTO convention_statements (clinic_id, convention_id, number, period, total, organism_total, lines, status, created_by, created_at)
+    SELECT c, conv, 1, to_char(now() - interval '2 months', 'YYYY-MM'), COALESCE(SUM(price), 0), COALESCE(SUM(org), 0),
+      COALESCE(jsonb_agg(jsonb_build_object('treatmentId', id, 'date', to_char(done_at + interval '1 hour', 'YYYY-MM-DD'), 'patientId', patient_id, 'patient', name,
+        'memberNo', member_no, 'code', code, 'label', label, 'tooth', tooth, 'price', price, 'organism', org, 'patientShare', price - org) ORDER BY done_at), '[]'::jsonb),
+      'issued', u_acc, date_trunc('month', now() - interval '1 month') + interval '3 days'
+    FROM ln HAVING count(*) > 0 RETURNING id
+  )
+  UPDATE treatments SET convention_statement_id = (SELECT id FROM ins) WHERE id IN (SELECT id FROM ln) AND EXISTS (SELECT 1 FROM ins);
 
   RETURN c::text;
 END

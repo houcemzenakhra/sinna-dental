@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { ChevronLeft } from "lucide-react";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { requirePage } from "@/lib/auth/session";
@@ -23,7 +23,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     and(eq(t.clinicId, u.clinicId), eq(t.patientId, p.id));
 
   const medicalRead = can(u.role, "medical.read");
-  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio, notes, [clinic], pplans, insts] = await Promise.all([
+  const [teeth, treatments, plans, payments, rx, appts, acts, bal, files, intakes, perio, notes, [clinic], pplans, insts, steri, [portal], convs] = await Promise.all([
     clinical ? db.select().from(s.toothRecords).where(scope(s.toothRecords)) : [],
     clinical || finance ? db.select().from(s.treatments).where(scope(s.treatments)).orderBy(desc(s.treatments.createdAt)) : [],
     clinical ? db.select().from(s.plans).where(scope(s.plans)).orderBy(desc(s.plans.createdAt)) : [],
@@ -47,6 +47,13 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     finance ? db.select().from(s.paymentPlans).where(scope(s.paymentPlans)).orderBy(desc(s.paymentPlans.createdAt)) : [],
     finance ? db.select({ i: s.installments }).from(s.installments).innerJoin(s.paymentPlans, eq(s.paymentPlans.id, s.installments.paymentPlanId))
       .where(scope(s.paymentPlans)).orderBy(asc(s.installments.seq)) : [],
+    clinical ? db.select({ code: s.steriPacks.code, contents: s.steriPacks.contents, usedAt: s.steriPacks.usedAt, cycleNo: s.steriCycles.cycleNo, cycleStatus: s.steriCycles.status })
+      .from(s.steriPacks).innerJoin(s.steriCycles, eq(s.steriCycles.id, s.steriPacks.cycleId))
+      .where(and(eq(s.steriPacks.clinicId, u.clinicId), eq(s.steriPacks.usedPatientId, id))).orderBy(desc(s.steriPacks.usedAt)).limit(30) : [],
+    db.select({ createdAt: s.portalLinks.createdAt, lastSeenAt: s.portalLinks.lastSeenAt }).from(s.portalLinks)
+      .where(and(eq(s.portalLinks.clinicId, u.clinicId), eq(s.portalLinks.patientId, id), isNull(s.portalLinks.revokedAt))).limit(1),
+    db.select({ id: s.conventions.id, name: s.conventions.name, coveragePct: s.conventions.coveragePct, discountPct: s.conventions.discountPct }).from(s.conventions)
+      .where(and(eq(s.conventions.clinicId, u.clinicId), eq(s.conventions.active, true))).orderBy(asc(s.conventions.name)),
   ]);
 
   // Reading a medical record is itself an auditable event.
@@ -72,9 +79,12 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
         files={files.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }))}
         paymentPlans={pplans.map((pp) => ({ id: pp.id, label: pp.label, total: pp.total, status: pp.status, createdAt: pp.createdAt.toISOString(),
           installments: insts.filter((x) => x.i.paymentPlanId === pp.id).map(({ i }) => ({ id: i.id, seq: i.seq, dueDate: i.dueDate, amount: i.amount, paidAt: i.paidAt?.toISOString() ?? null, paymentId: i.paymentId })) }))}
+        steri={steri.map((x) => ({ ...x, usedAt: x.usedAt!.toISOString() }))}
         notes={notes.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() }))}
         aiOn={clinic.aiEnabled && can(u.role, "ai.use")}
         perio={perio.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))}
+        conventions={convs}
+        portal={portal ? { createdAt: portal.createdAt.toISOString(), lastSeenAt: portal.lastSeenAt?.toISOString() ?? null } : null}
         intakes={intakes.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), submittedAt: f.submittedAt?.toISOString() ?? null, expiresAt: f.expiresAt.toISOString() }))}
       />
     </div>

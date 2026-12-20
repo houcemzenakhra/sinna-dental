@@ -2,17 +2,19 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Chargily Pay v2 (Edahabia / CIB). The secret key decides test vs live together with the base URL. */
-const base = () => (process.env.CHARGILY_MODE === "live" ? "https://pay.chargily.net/api/v2" : "https://pay.chargily.net/test/api/v2");
+const base = (mode = process.env.CHARGILY_MODE) => (mode === "live" ? "https://pay.chargily.net/api/v2" : "https://pay.chargily.net/test/api/v2");
 export const chargilyConfigured = () => !!process.env.CHARGILY_SECRET_KEY;
 
 export async function createCheckout(input: {
   amount: number; successUrl: string; failureUrl: string; webhookUrl: string; description: string; invoiceId: string; method: "edahabia" | "cib";
+  /** A clinic's own key and mode (patient payments); defaults to Sinna's account (subscriptions). */
+  secretKey?: string; mode?: string; locale?: "fr" | "ar";
 }) {
-  const res = await fetch(`${base()}/checkouts`, {
+  const res = await fetch(`${base(input.secretKey ? input.mode : undefined)}/checkouts`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.CHARGILY_SECRET_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${input.secretKey ?? process.env.CHARGILY_SECRET_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      amount: input.amount, currency: "dzd", payment_method: input.method, locale: "fr",
+      amount: input.amount, currency: "dzd", payment_method: input.method, locale: input.locale ?? "fr",
       success_url: input.successUrl, failure_url: input.failureUrl, webhook_endpoint: input.webhookUrl,
       description: input.description, metadata: [{ invoice_id: input.invoiceId }], chargily_pay_fees_allocation: "merchant",
     }),

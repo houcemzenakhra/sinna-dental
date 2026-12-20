@@ -8,11 +8,11 @@ import { algDateStr, algDayStart } from "@/lib/utils";
 export async function todaysPatients(clinicId: string) {
   const start = algDayStart(), end = new Date(start.getTime() + 86400_000);
   const r = await db.execute<{
-    appt_id: string; starts_at: string; type: string; status: string; dentist: string | null; color: string | null;
+    appt_id: string; starts_at: string; created_at: string; confirm_requested_at: string | null; type: string; status: string; dentist: string | null; color: string | null;
     patient_id: string; first_name: string; last_name: string; phone: string | null; allergies: string | null; conditions: string | null; medications: string | null;
     billed: number; paid: number; pending_value: number; pending_count: number; intake: string | null; overdue: number; last_visit: string | null;
   }>(sql`
-    SELECT a.id AS appt_id, a.starts_at, a.type, a.status, u.name AS dentist, u.color,
+    SELECT a.id AS appt_id, a.starts_at, a.created_at, a.confirm_requested_at, a.type, a.status, u.name AS dentist, u.color,
       p.id AS patient_id, p.first_name, p.last_name, p.phone, p.allergies, p.conditions, p.medications,
       COALESCE((SELECT SUM(price) FROM treatments t WHERE t.patient_id = p.id AND t.status = 'done'), 0)::int AS billed,
       COALESCE((SELECT SUM(amount) FROM payments y WHERE y.patient_id = p.id), 0)::int AS paid,

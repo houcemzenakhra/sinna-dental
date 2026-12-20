@@ -13,6 +13,8 @@ import { Modal, useServerAction, AnimatedNumber } from "@/components/ui";
 import { Odontogram } from "@/components/odontogram";
 import { Imaging, type AttachmentMeta } from "@/components/imaging";
 import { IntakeCard, type IntakeMeta } from "@/components/patient/intake-card";
+import { PortalCard, type PortalMeta } from "@/components/patient/portal-card";
+import { ConventionCard, type ConvOption } from "@/components/patient/convention-card";
 import { PerioPanel, type PerioRecord } from "@/components/patient/perio-chart";
 import { NotesPanel, type NoteRecord } from "@/components/patient/notes-panel";
 import { ExplainPlan } from "@/components/patient/explain-plan";
@@ -35,10 +37,13 @@ type Props = {
   balance: { billed: number; paid: number; due: number } | null;
   files: AttachmentMeta[];
   intakes: IntakeMeta[];
+  portal: PortalMeta;
+  conventions: ConvOption[];
   perio: PerioRecord[];
   notes: NoteRecord[];
   aiOn: boolean;
   paymentPlans: PaymentPlanRec[];
+  steri: { code: string; contents: string; usedAt: string; cycleNo: number; cycleStatus: string }[];
 };
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -154,7 +159,7 @@ export function PatientView(props: Props) {
   );
 }
 
-function Overview({ patient: p, appointments, treatments, perms, intakes }: Props) {
+function Overview({ patient: p, appointments, treatments, perms, intakes, steri, portal, conventions }: Props) {
   const upcoming = appointments.filter((a) => new Date(a.startsAt) >= new Date() && a.status !== "cancelled");
   const past = appointments.filter((a) => new Date(a.startsAt) < new Date()).reverse().slice(0, 5);
   const lastDone = treatments.filter((t) => t.status === "done").slice(0, 5);
@@ -206,8 +211,26 @@ function Overview({ patient: p, appointments, treatments, perms, intakes }: Prop
           </ul>
         </div>
       )}
+      {steri.length > 0 && (
+        <div className="card p-5 lg:col-span-3">
+          <h3 className="mb-2 font-bold text-ink-950">Traçabilité stérilisation</h3>
+          <div className="flex flex-wrap gap-2">
+            {steri.map((x) => (
+              <span key={x.code} className={cn("chip", x.cycleStatus === "failed" ? "bg-coral-100 text-coral-700" : "bg-ink-50 text-ink-700")} title={`Cycle n° ${x.cycleNo}`}>
+                <span className="font-mono">{x.code}</span> · {x.contents} · {fmtDate(x.usedAt)}{x.cycleStatus === "failed" ? " · cycle non conforme" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       {perms.includes("medical.read") && (
         <IntakeCard patientId={p.id} firstName={p.firstName} phone={p.phone} preferredLang={p.preferredLang} forms={intakes} canSend={perms.includes("patients.write")} />
+      )}
+      {perms.includes("patients.write") && (
+        <PortalCard patientId={p.id} firstName={p.firstName} phone={p.phone} preferredLang={p.preferredLang} portal={portal} canSend />
+      )}
+      {perms.includes("finance.read") && (
+        <ConventionCard patientId={p.id} conventionId={p.conventionId} memberNo={p.memberNo} options={conventions} canEdit={perms.includes("patients.write")} />
       )}
     </div>
   );

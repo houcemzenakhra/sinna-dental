@@ -9,6 +9,7 @@ import { cn, formatDA, fmtDateTime, initials } from "@/lib/utils";
 import type { schema } from "@/lib/db/schema-types";
 import { createUser, forceLogout, resetUserPassword, resetUserTotp, setUserCommission, saveAct, setUserActive, setUserRole, toggleAct, updateClinic } from "./actions";
 import { setAiEnabled } from "../patients/notes-actions";
+import { savePaymentSettings } from "../patients/portal-actions";
 
 type Role = keyof typeof ROLE_LABEL;
 
@@ -186,6 +187,32 @@ export function AiSettings({ enabled, configured, model }: { enabled: boolean; c
         </span>
         <input type="checkbox" checked={enabled} disabled={pending} onChange={(e) => exec(() => setAiEnabled(e.target.checked))} className="mt-1 h-5 w-5 shrink-0 accent-brand-600" />
       </label>
+    </div>
+  );
+}
+
+export function PaymentSettings({ hasKey, mode, origin, clinicId }: { hasKey: boolean; mode: "test" | "live"; origin: string; clinicId: string }) {
+  const { exec, pending } = useServerAction();
+  const [m, setM] = useState<"test" | "live">(mode);
+  const [key, setKey] = useState("");
+  return (
+    <div className="glass-strong max-w-3xl space-y-4 p-6">
+      <div>
+        <p className="font-bold text-ink-950">Paiement en ligne des patients (Chargily Pay · CIB / Edahabia)</p>
+        <p className="mt-1 text-sm text-ink-500">
+          Les patients règlent leurs échéances depuis leur espace. L&apos;argent arrive directement sur le compte Chargily du cabinet ;
+          le reçu numéroté est créé automatiquement. La clé secrète est chiffrée et n&apos;est plus jamais affichée.
+        </p>
+        <p className="mt-2 text-xs text-ink-400">État : {hasKey ? `activé (mode ${mode === "live" ? "réel" : "test"})` : "désactivé"} · Webhook à déclarer chez Chargily : <span className="font-mono">{origin}/api/portal/webhook/{clinicId}</span></p>
+      </div>
+      <form className="grid gap-3 sm:grid-cols-[auto_1fr_auto]" onSubmit={(e) => { e.preventDefault(); exec(() => savePaymentSettings({ key: key.trim() || undefined, mode: m }), { onDone: (r) => { if (r.ok) setKey(""); } }); }}>
+        <select className="input" value={m} onChange={(e) => setM(e.target.value as "test" | "live")} aria-label="Mode">
+          <option value="test">Mode test</option><option value="live">Mode réel</option>
+        </select>
+        <input className="input font-mono" type="password" autoComplete="off" placeholder={hasKey ? "Nouvelle clé (laisser vide pour garder l'actuelle)" : `${m}_sk_…`} value={key} onChange={(e) => setKey(e.target.value)} aria-label="Clé secrète Chargily" />
+        <button className="btn-primary" disabled={pending}>Enregistrer</button>
+      </form>
+      {hasKey && <button className="btn-ghost h-9 text-coral-600" disabled={pending} onClick={() => { if (confirm("Désactiver le paiement en ligne ?")) exec(() => savePaymentSettings({ mode: m, clear: true })); }}>Désactiver le paiement en ligne</button>}
     </div>
   );
 }

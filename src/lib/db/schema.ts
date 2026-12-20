@@ -1,3 +1,4 @@
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   pgTable, uuid, text, integer, timestamp, boolean, date, jsonb, index, uniqueIndex, pgEnum, customType,
 } from "drizzle-orm/pg-core";
@@ -8,7 +9,7 @@ export const roleEnum = pgEnum("role", ["owner", "dentist", "assistant", "accoun
 export const apptStatusEnum = pgEnum("appt_status", ["booked", "confirmed", "arrived", "in_chair", "done", "no_show", "cancelled"]);
 export const treatmentStatusEnum = pgEnum("treatment_status", ["planned", "in_progress", "done", "cancelled"]);
 export const labStatusEnum = pgEnum("lab_status", ["to_send", "sent", "received", "fitted"]);
-export const payMethodEnum = pgEnum("pay_method", ["cash", "card", "ccp", "baridimob", "cheque", "transfer"]);
+export const payMethodEnum = pgEnum("pay_method", ["cash", "card", "ccp", "baridimob", "cheque", "transfer", "convention"]);
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const clinicRef = () => uuid("clinic_id").notNull().references(() => clinics.id, { onDelete: "cascade" });
@@ -36,6 +37,11 @@ export const clinics = pgTable("clinics", {
   bookingSlotMin: integer("booking_slot_min").notNull().default(30),
   bookingMessage: text("booking_message"),
   aiEnabled: boolean("ai_enabled").notNull().default(false),
+  waPhoneNumberId: text("wa_phone_number_id").unique(),
+  assistantEnabled: boolean("assistant_enabled").notNull().default(false),
+  assistantInstructions: text("assistant_instructions"),
+  chargilyKeyEnc: text("chargily_key_enc"),
+  chargilyMode: text("chargily_mode").notNull().default("test"),
   createdAt: createdAt(),
 });
 
@@ -97,6 +103,8 @@ export const patients = pgTable("patients", {
   notes: text("notes"),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   preferredLang: text("preferred_lang").notNull().default("fr"),
+  conventionId: uuid("convention_id").references((): AnyPgColumn => conventions.id, { onDelete: "set null" }),
+  memberNo: text("member_no"),
   archived: boolean("archived").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [index("patients_clinic_idx").on(t.clinicId), uniqueIndex("patients_file_uq").on(t.clinicId, t.fileNo)]);
@@ -146,6 +154,7 @@ export const treatments = pgTable("treatments", {
   status: treatmentStatusEnum("status").notNull().default("planned"),
   doneAt: timestamp("done_at", { withTimezone: true }),
   notes: text("notes"),
+  conventionStatementId: uuid("convention_statement_id").references((): AnyPgColumn => conventionStatements.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [index("treat_patient_idx").on(t.patientId), index("treat_clinic_done_idx").on(t.clinicId, t.doneAt)]);
 
@@ -160,6 +169,7 @@ export const appointments = pgTable("appointments", {
   chair: integer("chair").notNull().default(1),
   status: apptStatusEnum("status").notNull().default("booked"),
   arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+  confirmRequestedAt: timestamp("confirm_requested_at", { withTimezone: true }),
   notes: text("notes"),
   createdAt: createdAt(),
 }, (t) => [index("appt_clinic_start_idx").on(t.clinicId, t.startsAt)]);
@@ -386,5 +396,118 @@ export const installments = pgTable("installments", {
   paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
   paidAt: timestamp("paid_at", { withTimezone: true }),
 }, (t) => [index("inst_clinic_due_idx").on(t.clinicId, t.dueDate), index("inst_plan_idx").on(t.paymentPlanId)]);
+
+/** Sterilisation traceability: one autoclave cycle and the instrument pouches it produced. */
+export const steriCycles = pgTable("steri_cycles", {
+  id: id(),
+  clinicId: clinicRef(),
+  cycleNo: integer("cycle_no").notNull(),
+  sterilizer: text("sterilizer").notNull(),
+  program: text("program").notNull(),
+  status: text("status").notNull().default("pending"), // pending | passed | failed
+  indicator: text("indicator"),
+  notes: text("notes"),
+  operatorId: uuid("operator_id").references(() => users.id),
+  releasedBy: uuid("released_by").references(() => users.id),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("steri_cycle_no_uq").on(t.clinicId, t.cycleNo)]);
+
+export const steriPacks = pgTable("steri_packs", {
+  id: id(),
+  clinicId: clinicRef(),
+  cycleId: uuid("cycle_id").notNull().references(() => steriCycles.id, { onDelete: "cascade" }),
+  code: text("code").notNull(),
+  contents: text("contents").notNull(),
+  expiresOn: date("expires_on").notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  usedPatientId: uuid("used_patient_id").references(() => patients.id, { onDelete: "set null" }),
+  usedBy: uuid("used_by").references(() => users.id),
+}, (t) => [uniqueIndex("steri_pack_code_uq").on(t.clinicId, t.code), index("steri_pack_patient_idx").on(t.clinicId, t.usedPatientId)]);
+
+/** WhatsApp conversations handled by the assistant, then by staff when it hands over. */
+export const waConversations = pgTable("wa_conversations", {
+  id: id(),
+  clinicId: clinicRef(),
+  phone: text("phone").notNull(), // international digits, e.g. 213550123456
+  name: text("name"),
+  status: text("status").notNull().default("bot"), // bot | human | closed
+  patientId: uuid("patient_id").references(() => patients.id, { onDelete: "set null" }),
+  simulated: boolean("simulated").notNull().default(false),
+  unread: integer("unread").notNull().default(0),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("wa_conv_phone_uq").on(t.clinicId, t.phone, t.simulated), index("wa_conv_last_idx").on(t.clinicId, t.lastMessageAt)]);
+
+export const waMessages = pgTable("wa_messages", {
+  id: id(),
+  clinicId: clinicRef(),
+  conversationId: uuid("conversation_id").notNull().references(() => waConversations.id, { onDelete: "cascade" }),
+  direction: text("direction").notNull(), // in | out
+  author: text("author").notNull(), // patient | bot | staff
+  body: text("body").notNull(),
+  waMessageId: text("wa_message_id").unique(),
+  action: text("action"),
+  sendError: text("send_error"),
+  createdAt: createdAt(),
+}, (t) => [index("wa_msg_conv_idx").on(t.conversationId, t.createdAt)]);
+
+/** Patient portal: one revocable link per patient, opened after checking date of birth (or file number). */
+export const portalLinks = pgTable("portal_links", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("portal_token_uq").on(t.tokenHash), index("portal_patient_idx").on(t.clinicId, t.patientId)]);
+
+/** Online payments made by patients from the portal, paid into the clinic's own Chargily account. */
+export const portalPayments = pgTable("portal_payments", {
+  id: id(),
+  clinicId: clinicRef(),
+  patientId: uuid("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  installmentId: uuid("installment_id").references(() => installments.id, { onDelete: "set null" }),
+  amount: integer("amount").notNull(),
+  checkoutId: text("checkout_id").notNull(),
+  status: text("status").notNull().default("pending"), // pending | paid | failed
+  paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("portal_pay_checkout_uq").on(t.checkoutId)]);
+
+/** Company / mutual / social-security agreement: discounted tariff and the share billed to the organism. */
+export const conventions = pgTable("conventions", {
+  id: id(),
+  clinicId: clinicRef(),
+  name: text("name").notNull(),
+  kind: text("kind").notNull().default("company"), // company | mutual | cnas | casnos | other
+  contact: text("contact"),
+  discountPct: integer("discount_pct").notNull().default(0),
+  coveragePct: integer("coverage_pct").notNull().default(0),
+  annualCeiling: integer("annual_ceiling"),
+  active: boolean("active").notNull().default(true),
+  notes: text("notes"),
+  createdAt: createdAt(),
+}, (t) => [index("conv_clinic_idx").on(t.clinicId)]);
+
+/** A monthly statement sent to an organism; its lines are frozen when issued. */
+export const conventionStatements = pgTable("convention_statements", {
+  id: id(),
+  clinicId: clinicRef(),
+  conventionId: uuid("convention_id").notNull().references(() => conventions.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  period: text("period").notNull(), // YYYY-MM
+  total: integer("total").notNull(),
+  organismTotal: integer("organism_total").notNull(),
+  lines: jsonb("lines").$type<{ treatmentId: string; date: string; patientId: string; patient: string; memberNo: string | null; code: string | null; label: string; tooth: number | null; price: number; organism: number; patientShare: number }[]>().notNull(),
+  status: text("status").notNull().default("issued"), // issued | paid | cancelled
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  paidRef: text("paid_ref"),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("conv_stmt_no_uq").on(t.clinicId, t.number), index("conv_stmt_conv_idx").on(t.conventionId)]);
 
 export type Role = (typeof roleEnum.enumValues)[number];
